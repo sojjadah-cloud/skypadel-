@@ -1,0 +1,512 @@
+// SKY PADEL — PostgreSQL schema
+// Money is stored as integer baisa (1 OMR = 1000 baisa). Never floats.
+// All timestamps are stored in UTC (timestamptz); the club operates in Asia/Muscat.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────────── Identity ─────────────────────────────
+
+enum Role {
+  ADMIN
+  STAFF
+  CUSTOMER
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  phone        String?
+  passwordHash String
+  role         Role     @default(CUSTOMER)
+  isActive     Boolean  @default(true)
+  locale       String   @default("en")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  customer       Customer?
+  sessions       Session[]
+  resetTokens    PasswordResetToken[]
+  cart           Cart?
+  auditLogs      AuditLog[]
+  bookingChanges BookingStatusHistory[]
+
+  @@index([role])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  userAgent String?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+/// A person who books or buys. May be a guest (no user account) or linked to a User.
+model Customer {
+  id        String   @id @default(cuid())
+  userId    String?  @unique
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name      String
+  phone     String   @unique
+  email     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  bookings Booking[]
+  orders   Order[]
+
+  @@index([email])
+  @@index([name])
+}
+
+// ───────────────────────────── Courts & bookings ─────────────────────────────
+
+model Court {
+  id               String   @id @default(cuid())
+  slug             String   @unique
+  nameEn           String
+  nameAr           String
+  descriptionEn    String?
+  descriptionAr    String?
+  hourlyRateBaisa  Int
+  isActive         Boolean  @default(true)
+  sortOrder        Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  availability CourtAvailability[]
+  closures     CourtClosure[]
+  priceRules   PriceRule[]
+  bookings     Booking[]
+  slots        BookingSlot[]
+}
+
+/// Weekly opening hours. Minutes are measured from 00:00 of the business date and may
+/// exceed 1440 to express hours that run past midnight (e.g. 16:00–02:00 = 960–1560).
+model CourtAvailability {
+  id          String  @id @default(cuid())
+  courtId     String
+  court       Court   @relation(fields: [courtId], references: [id], onDelete: Cascade)
+  dayOfWeek   Int // ISO weekday 1 (Mon) … 7 (Sun) of the business date
+  openMinute  Int
+  closeMinute Int
+  isClosed    Boolean @default(false)
+
+  @@unique([courtId, dayOfWeek])
+}
+
+/// One-off closures (maintenance, private events, holidays). courtId null = whole club.
+model CourtClosure {
+  id        String   @id @default(cuid())
+  courtId   String?
+  court     Court?   @relation(fields: [courtId], references: [id], onDelete: Cascade)
+  startsAt  DateTime
+  endsAt    DateTime
+  reason    String?
+  createdAt DateTime @default(now())
+
+  @@index([startsAt, endsAt])
+}
+
+/// Optional price override for part of the day (e.g. peak hours) or specific weekdays.
+model PriceRule {
+  id          String   @id @default(cuid())
+  courtId     String?
+  court       Court?   @relation(fields: [courtId], references: [id], onDelete: Cascade)
+  label       String
+  daysOfWeek  Int[] // empty = every day
+  startMinute Int
+  endMinute   Int
+  rateBaisa   Int
+  isActive    Boolean  @default(true)
+  priority    Int      @default(0)
+  createdAt   DateTime @default(now())
+}
+
+enum BookingStatus {
+  HELD // temporary lock while the customer completes checkout
+  PENDING // awaiting club confirmation or payment
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+  EXPIRED // hold lapsed
+}
+
+enum PaymentStatus {
+  UNPAID
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum BookingPaymentMethod {
+  PAY_AT_VENUE
+  ONLINE
+}
+
+enum BookingSource {
+  WEB
+  ADMIN
+}
+
+model Booking {
+  id              String               @id @default(cuid())
+  reference       String               @unique
+  courtId         String
+  court           Court                @relation(fields: [courtId], references: [id])
+  customerId      String?
+  customer        Customer?            @relation(fields: [customerId], references: [id])
+  startAt         DateTime
+  endAt           DateTime
+  durationMinutes Int
+  players         Int                  @default(4)
+  notes           String?
+  status          BookingStatus        @default(HELD)
+  source          BookingSource        @default(WEB)
+  subtotalBaisa   Int
+  discountBaisa   Int                  @default(0)
+  totalBaisa      Int
+  promotionId     String?
+  promotion       Promotion?           @relation(fields: [promotionId], references: [id])
+  paymentMethod   BookingPaymentMethod @default(PAY_AT_VENUE)
+  paymentStatus   PaymentStatus        @default(UNPAID)
+  holdExpiresAt   DateTime?
+  holdTokenHash   String?
+  accessTokenHash String?
+  cancelledAt     DateTime?
+  cancelReason    String?
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  slots    BookingSlot[]
+  history  BookingStatusHistory[]
+  payments Payment[]
+
+  @@index([courtId, startAt])
+  @@index([status])
+  @@index([customerId])
+  @@index([startAt])
+}
+
+/// One row per occupied court-hour. The unique (courtId, slotStart) constraint is the
+/// database-level guarantee against double booking: concurrent inserts for the same
+/// slot cannot both succeed. Rows are removed when a booking is cancelled or expires.
+model BookingSlot {
+  id        String   @id @default(cuid())
+  bookingId String
+  booking   Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  courtId   String
+  court     Court    @relation(fields: [courtId], references: [id])
+  slotStart DateTime
+
+  @@unique([courtId, slotStart])
+  @@index([bookingId])
+}
+
+model BookingStatusHistory {
+  id         String         @id @default(cuid())
+  bookingId  String
+  booking    Booking        @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  fromStatus BookingStatus?
+  toStatus   BookingStatus
+  changedById String?
+  changedBy  User?          @relation(fields: [changedById], references: [id], onDelete: SetNull)
+  note       String?
+  createdAt  DateTime       @default(now())
+
+  @@index([bookingId])
+}
+
+// ───────────────────────────── Store ─────────────────────────────
+
+model ProductCategory {
+  id            String    @id @default(cuid())
+  slug          String    @unique
+  nameEn        String
+  nameAr        String
+  descriptionEn String?
+  descriptionAr String?
+  imageUrl      String?
+  sortOrder     Int       @default(0)
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  products      Product[]
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+model Product {
+  id                  String          @id @default(cuid())
+  slug                String          @unique
+  nameEn              String
+  nameAr              String
+  descriptionEn       String          @default("")
+  descriptionAr       String          @default("")
+  categoryId          String
+  category            ProductCategory @relation(fields: [categoryId], references: [id])
+  basePriceBaisa      Int
+  compareAtPriceBaisa Int?
+  status              ProductStatus   @default(DRAFT)
+  isFeatured          Boolean         @default(false)
+  isNewArrival        Boolean         @default(false)
+  /// Marks placeholder catalogue entries created by the seed script. Shown with a
+  /// "sample" label on the storefront until the administrator replaces them.
+  isSample            Boolean         @default(false)
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  images     ProductImage[]
+  variants   ProductVariant[]
+  orderItems OrderItem[]
+
+  @@index([categoryId, status])
+  @@index([status, isFeatured])
+}
+
+model ProductImage {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  url       String
+  altEn     String  @default("")
+  altAr     String  @default("")
+  sortOrder Int     @default(0)
+
+  @@index([productId])
+}
+
+model ProductVariant {
+  id         String     @id @default(cuid())
+  productId  String
+  product    Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sku        String     @unique
+  size       String?
+  color      String?
+  colorHex   String?
+  priceBaisa Int? // overrides product base price when set
+  isActive   Boolean    @default(true)
+  sortOrder  Int        @default(0)
+  inventory  Inventory?
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+
+  @@index([productId])
+}
+
+model Inventory {
+  id        String         @id @default(cuid())
+  variantId String         @unique
+  variant   ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  quantity  Int            @default(0)
+  lowStockThreshold Int    @default(3)
+  updatedAt DateTime       @updatedAt
+}
+
+model Cart {
+  id        String     @id @default(cuid())
+  userId    String?    @unique
+  user      User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String?    @unique
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  items     CartItem[]
+}
+
+model CartItem {
+  id        String         @id @default(cuid())
+  cartId    String
+  cart      Cart           @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  variantId String
+  variant   ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  quantity  Int
+  createdAt DateTime       @default(now())
+
+  @@unique([cartId, variantId])
+}
+
+enum FulfillmentStatus {
+  PENDING
+  CONFIRMED
+  PROCESSING
+  READY_FOR_PICKUP
+  OUT_FOR_DELIVERY
+  COMPLETED
+  CANCELLED
+}
+
+enum FulfillmentMethod {
+  DELIVERY
+  PICKUP
+}
+
+enum OrderPaymentMethod {
+  CASH_ON_DELIVERY
+  PAY_AT_PICKUP
+  ONLINE
+}
+
+model Order {
+  id                String             @id @default(cuid())
+  orderNumber       String             @unique
+  customerId        String
+  customer          Customer           @relation(fields: [customerId], references: [id])
+  status            FulfillmentStatus  @default(PENDING)
+  paymentStatus     PaymentStatus      @default(UNPAID)
+  paymentMethod     OrderPaymentMethod
+  fulfillmentMethod FulfillmentMethod
+  contactName       String
+  contactPhone      String
+  contactEmail      String?
+  addressLine       String?
+  city              String?
+  notes             String?
+  subtotalBaisa     Int
+  deliveryFeeBaisa  Int                @default(0)
+  discountBaisa     Int                @default(0)
+  totalBaisa        Int
+  promotionId       String?
+  promotion         Promotion?         @relation(fields: [promotionId], references: [id])
+  /// Client-generated key; a retried checkout returns the existing order instead of creating a duplicate.
+  idempotencyKey    String             @unique
+  accessTokenHash   String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  items    OrderItem[]
+  payments Payment[]
+
+  @@index([status])
+  @@index([createdAt])
+  @@index([customerId])
+}
+
+model OrderItem {
+  id             String          @id @default(cuid())
+  orderId        String
+  order          Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId      String?
+  product        Product?        @relation(fields: [productId], references: [id], onDelete: SetNull)
+  variantId      String?
+  variant        ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  nameEn         String
+  nameAr         String
+  variantLabel   String?
+  sku            String
+  unitPriceBaisa Int
+  quantity       Int
+  lineTotalBaisa Int
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+// ───────────────────────────── Payments & promotions ─────────────────────────────
+
+/// A payment attempt for a booking (booking payment) or an order.
+model Payment {
+  id          String        @id @default(cuid())
+  bookingId   String?
+  booking     Booking?      @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  orderId     String?
+  order       Order?        @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  provider    String // "manual", "thawani", …
+  providerRef String?       @unique
+  amountBaisa Int
+  currency    String        @default("OMR")
+  status      PaymentStatus @default(PENDING)
+  raw         Json?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([bookingId])
+  @@index([orderId])
+}
+
+enum PromotionType {
+  PERCENT
+  FIXED
+}
+
+enum PromotionScope {
+  BOOKING
+  ORDER
+  ALL
+}
+
+model Promotion {
+  id             String         @id @default(cuid())
+  code           String?        @unique
+  nameEn         String
+  nameAr         String
+  type           PromotionType
+  /// PERCENT: whole percent (e.g. 15). FIXED: amount in baisa.
+  value          Int
+  scope          PromotionScope @default(ALL)
+  minAmountBaisa Int            @default(0)
+  startsAt       DateTime?
+  endsAt         DateTime?
+  maxUses        Int?
+  usedCount      Int            @default(0)
+  isActive       Boolean        @default(true)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  bookings Booking[]
+  orders   Order[]
+}
+
+// ───────────────────────────── Platform ─────────────────────────────
+
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action    String
+  entity    String
+  entityId  String?
+  data      Json?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+}
