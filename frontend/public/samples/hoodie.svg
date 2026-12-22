@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-label="Club hoodie (sample illustration)">
+<rect width="800" height="1000" fill="#021A2B"/>
+<g fill="none" stroke="#ffffff14" stroke-width="3">
+<rect x="60" y="60" width="680" height="880"/><line x1="60" y1="500" x2="740" y2="500"/><line x1="400" y1="60" x2="400" y2="940"/>
+</g>
+<path d="M260 280 Q400 180 540 280 L660 420 L590 470 L570 440 L570 800 L230 800 L230 440 L210 470 L140 420 Z" fill="#14707F"/><path d="M330 270 Q400 380 470 270" fill="#021A2B" opacity=".35"/><rect x="310" y="610" width="180" height="90" rx="18" fill="#021A2B" opacity=".25"/>
+<text x="400" y="905" text-anchor="middle" font-family="Arial, sans-serif" font-size="22" letter-spacing="6" fill="#ffffff66">SAMPLE · SKY PADEL</text>
+</svg>

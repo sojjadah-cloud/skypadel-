@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-label="Club tee (sample illustration)">
+<rect width="800" height="1000" fill="#F4F7F9"/>
+<g fill="none" stroke="#00345a14" stroke-width="3">
+<rect x="60" y="60" width="680" height="880"/><line x1="60" y1="500" x2="740" y2="500"/><line x1="400" y1="60" x2="400" y2="940"/>
+</g>
+<path d="M240 260 L330 220 Q400 270 470 220 L560 260 L650 380 L570 430 L560 400 L560 780 L240 780 L240 400 L230 430 L150 380 Z" fill="#00345A"/><text x="400" y="470" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-style="italic" font-weight="900" font-size="64" fill="#4FC3D1">SKY</text>
+<text x="400" y="905" text-anchor="middle" font-family="Arial, sans-serif" font-size="22" letter-spacing="6" fill="#00345a66">SAMPLE · SKY PADEL</text>
+</svg>

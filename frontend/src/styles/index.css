@@ -1,0 +1,120 @@
+/*
+ * SKY PADEL design system
+ * ────────────────────────────────────────────────────────────────
+ * Colours are sampled from the supplied logo (logo.png):
+ *   Sky Navy  #00345A  — dominant silhouette colour (measured centre pixel rgb(0,52,90))
+ *   Deep Ink  #021A2B  — darkest shade of the silhouette, used for dark surfaces
+ *   Court Teal #14707F — teal tone in the racket/arm gradient (measured ~#107080)
+ *   Mist      #D2E1EC  — pale blue highlight present in the logo edges (~#D0E0F0)
+ * The accent "Sky" #4FC3D1 is a lighter step of Court Teal, derived (not sampled) to give
+ * the interface a vivid highlight with enough contrast on Deep Ink. PROVISIONAL until the
+ * club supplies official brand guidelines.
+ */
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-ink: #021a2b;
+  --color-ink-2: #062a43;
+  --color-navy: #00345a;
+  --color-navy-2: #0a4673;
+  --color-teal: #14707f;
+  --color-teal-2: #1b8b9c;
+  --color-sky: #4fc3d1;
+  --color-sky-soft: #bfeaf0;
+  --color-mist: #d2e1ec;
+  --color-paper: #f4f7f9;
+  --color-surface: #ffffff;
+  --color-line: #dce5ec;
+  --color-line-dark: #1a3d57;
+  --color-text: #0b1e2c;
+  --color-muted: #536a7c;
+  --color-success: #138a5b;
+  --color-warning: #b7791f;
+  --color-danger: #c43d3d;
+
+  --font-display: 'Barlow Condensed', 'Cairo Variable', system-ui, sans-serif;
+  --font-sans: 'Manrope Variable', 'Cairo Variable', system-ui, sans-serif;
+  --font-arabic: 'Cairo Variable', system-ui, sans-serif;
+  --tracking-label: 0.18em;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out-quart: cubic-bezier(0.76, 0, 0.24, 1);
+
+  --animate-marquee: marquee 40s linear infinite;
+  @keyframes marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+}
+
+:root {
+  --header-h: 72px;
+  color-scheme: light;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  scroll-behavior: smooth;
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+}
+
+body {
+  @apply bg-paper text-text font-sans;
+  overflow-x: hidden;
+}
+
+/* Arabic: Cairo for everything, no italic slant, no letter-spacing (it breaks joining). */
+html[lang='ar'] body { font-family: var(--font-arabic); }
+html[lang='ar'] .font-display { font-family: var(--font-arabic); font-style: normal !important; letter-spacing: 0 !important; font-weight: 800; }
+html[lang='ar'] .tracking-label { letter-spacing: 0 !important; }
+html[lang='ar'] .uppercase { text-transform: none; }
+
+/* Numbers that must stay left-to-right inside RTL text (phone numbers, references). */
+.ltr-nums { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+
+@layer components {
+  .container-x { @apply mx-auto w-full max-w-[1320px] px-5 sm:px-8 lg:px-12; }
+  .eyebrow { @apply text-[11px] font-semibold uppercase tracking-label; }
+  .display-xl { @apply font-display font-extrabold italic uppercase leading-[0.86] tracking-[-0.01em]; }
+  .display-lg { @apply font-display font-bold italic uppercase leading-[0.92]; }
+  .h-title { @apply font-display text-4xl font-bold italic uppercase leading-[0.95] sm:text-5xl lg:text-6xl; }
+  .focus-ring { @apply outline-none focus-visible:ring-2 focus-visible:ring-sky focus-visible:ring-offset-2 focus-visible:ring-offset-paper; }
+  .link-underline {
+    background-image: linear-gradient(currentColor, currentColor);
+    background-size: 0% 1px;
+    background-repeat: no-repeat;
+    background-position: 0 100%;
+    transition: background-size 0.4s var(--ease-out-expo);
+  }
+  .link-underline:hover { background-size: 100% 1px; }
+  html[dir='rtl'] .link-underline { background-position: 100% 100%; }
+  .grain::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.06;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .skeleton { @apply animate-pulse rounded-md bg-mist/70; }
+  .admin-card { @apply rounded-lg border border-line bg-surface; }
+  .input-base {
+    @apply h-12 w-full rounded-md border border-line bg-surface px-4 text-[15px] text-text placeholder:text-muted/70 transition-colors focus:border-navy focus:outline-none focus:ring-2 focus:ring-sky/40 disabled:opacity-60;
+  }
+}
+
+/* Flip directional icons (arrows, chevrons) in RTL. */
+html[dir='rtl'] .flip-rtl { transform: scaleX(-1); }
+
+::selection { background: var(--color-sky); color: var(--color-ink); }

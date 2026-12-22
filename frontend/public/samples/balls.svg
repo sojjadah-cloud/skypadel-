@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-label="Padel balls (sample illustration)">
+<rect width="800" height="1000" fill="#00345A"/>
+<g fill="none" stroke="#ffffff14" stroke-width="3">
+<rect x="60" y="60" width="680" height="880"/><line x1="60" y1="500" x2="740" y2="500"/><line x1="400" y1="60" x2="400" y2="940"/>
+</g>
+<rect x="250" y="230" width="300" height="560" rx="150" fill="#021A2B" stroke="#4FC3D1" stroke-width="8"/>
+<circle cx="400" cy="360" r="110" fill="#E6F35A"/>
+<path d="M295.5 327 Q400 387.5 504.5 327" fill="none" stroke="#fff" stroke-width="9.9"/>
+<circle cx="400" cy="510" r="110" fill="#E6F35A"/>
+<path d="M295.5 477 Q400 537.5 504.5 477" fill="none" stroke="#fff" stroke-width="9.9"/>
+<circle cx="400" cy="660" r="110" fill="#E6F35A"/>
+<path d="M295.5 627 Q400 687.5 504.5 627" fill="none" stroke="#fff" stroke-width="9.9"/>
+<text x="400" y="905" text-anchor="middle" font-family="Arial, sans-serif" font-size="22" letter-spacing="6" fill="#ffffff66">SAMPLE · SKY PADEL</text>
+</svg>

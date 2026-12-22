@@ -140,9 +140,9 @@ describe('auth & access control', () => {
   it('only shows customers their own bookings', async () => {
     const courtId = (await seedCourt()).id;
     const a = await client();
-    await a.post('/api/auth/register').send({ name: 'A', email: 'a@test.local', password: 'a-long-password' });
+    await a.post('/api/auth/register').send({ name: 'Amal', email: 'a@test.local', password: 'a-long-password' });
     const b = await client();
-    await b.post('/api/auth/register').send({ name: 'B', email: 'b@test.local', password: 'a-long-password' });
+    await b.post('/api/auth/register').send({ name: 'Badr', email: 'b@test.local', password: 'a-long-password' });
 
     const date = futureDate();
     const [s] = await slotsFor(a, date, courtId);

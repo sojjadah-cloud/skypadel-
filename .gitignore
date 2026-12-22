@@ -8,3 +8,5 @@ backend/uploads/*
 .pgdata/
 .pgdata-test/
 *.log
+.claude/settings.local.json
+frontend/dist/

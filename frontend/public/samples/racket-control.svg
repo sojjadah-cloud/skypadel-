@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-label="Control racket (sample illustration)">
+<rect width="800" height="1000" fill="#D2E1EC"/>
+<g fill="none" stroke="#00345a14" stroke-width="3">
+<rect x="60" y="60" width="680" height="880"/><line x1="60" y1="500" x2="740" y2="500"/><line x1="400" y1="60" x2="400" y2="940"/>
+</g>
+<g transform="translate(400 430) rotate(-18)">
+<rect x="-34" y="190" width="68" height="250" rx="22" fill="#14707F"/>
+<path d="M-60 180 L0 250 L60 180" fill="none" stroke="#021A2B" stroke-width="26" stroke-linejoin="round"/>
+<ellipse cx="0" cy="0" rx="200" ry="230" fill="#00345A" stroke="#021A2B" stroke-width="26"/>
+<circle cx="-116" cy="-124" r="11" fill="#021A2B" opacity=".55"/><circle cx="-58" cy="-124" r="11" fill="#021A2B" opacity=".55"/><circle cx="0" cy="-124" r="11" fill="#021A2B" opacity=".55"/><circle cx="58" cy="-124" r="11" fill="#021A2B" opacity=".55"/><circle cx="116" cy="-124" r="11" fill="#021A2B" opacity=".55"/><circle cx="-116" cy="-62" r="11" fill="#021A2B" opacity=".55"/><circle cx="-58" cy="-62" r="11" fill="#021A2B" opacity=".55"/><circle cx="0" cy="-62" r="11" fill="#021A2B" opacity=".55"/><circle cx="58" cy="-62" r="11" fill="#021A2B" opacity=".55"/><circle cx="116" cy="-62" r="11" fill="#021A2B" opacity=".55"/><circle cx="-116" cy="0" r="11" fill="#021A2B" opacity=".55"/><circle cx="-58" cy="0" r="11" fill="#021A2B" opacity=".55"/><circle cx="0" cy="0" r="11" fill="#021A2B" opacity=".55"/><circle cx="58" cy="0" r="11" fill="#021A2B" opacity=".55"/><circle cx="116" cy="0" r="11" fill="#021A2B" opacity=".55"/><circle cx="-116" cy="62" r="11" fill="#021A2B" opacity=".55"/><circle cx="-58" cy="62" r="11" fill="#021A2B" opacity=".55"/><circle cx="0" cy="62" r="11" fill="#021A2B" opacity=".55"/><circle cx="58" cy="62" r="11" fill="#021A2B" opacity=".55"/><circle cx="116" cy="62" r="11" fill="#021A2B" opacity=".55"/><circle cx="-116" cy="124" r="11" fill="#021A2B" opacity=".55"/><circle cx="-58" cy="124" r="11" fill="#021A2B" opacity=".55"/><circle cx="0" cy="124" r="11" fill="#021A2B" opacity=".55"/><circle cx="58" cy="124" r="11" fill="#021A2B" opacity=".55"/><circle cx="116" cy="124" r="11" fill="#021A2B" opacity=".55"/>
+</g>
+<text x="400" y="905" text-anchor="middle" font-family="Arial, sans-serif" font-size="22" letter-spacing="6" fill="#00345a66">SAMPLE · SKY PADEL</text>
+</svg>
