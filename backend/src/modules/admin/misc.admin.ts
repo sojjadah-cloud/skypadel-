@@ -1,3 +1,4 @@
+import { mailer } from '../../common/mailer.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
@@ -124,7 +125,7 @@ settingsAdmin.get('/', async (_req, res) => {
   const values = await Promise.all(keys.map((k) => getSetting(k)));
   res.json({
     settings: Object.fromEntries(keys.map((k, i) => [k, values[i]])),
-    integrations: { onlinePayment: { provider: 'thawani', configured: !!activeProvider() }, email: { configured: false } },
+    integrations: { onlinePayment: { provider: 'thawani', configured: !!activeProvider() }, email: { configured: mailer.configured } },
   });
 });
 

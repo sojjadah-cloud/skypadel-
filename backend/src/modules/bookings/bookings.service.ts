@@ -34,7 +34,15 @@ export function serializeBooking(b: BookingFull, cutoffHours?: number) {
     status: b.status,
     source: b.source,
     court: b.court,
-    customer: b.customer,
+    // Show the contact details entered for this booking; never internal ids such as userId.
+    customer: b.customer
+      ? {
+          id: b.customer.id,
+          name: b.contactName ?? b.customer.name,
+          phone: b.contactPhone ?? b.customer.phone,
+          email: b.contactName ? b.contactEmail : b.customer.email,
+        }
+      : null,
     date: businessDateOf(b.startAt),
     startAt: b.startAt.toISOString(),
     endAt: b.endAt.toISOString(),
@@ -138,15 +146,37 @@ async function resolveSlots(tx: Tx, courtId: string, date: string, startTimes: s
 
 // ─────────────────────────── Customer flow ───────────────────────────
 
-export async function createHold(input: { courtId: string; date: string; startTimes: string[] }) {
+/** Most unexpired holds one IP address may keep at once (a household or office may share an IP). */
+export const MAX_HOLDS_PER_IP = env.isTest ? 1_000 : 3;
+
+export async function createHold(input: { courtId: string; date: string; startTimes: string[] }, holder: { key?: string | null; ip?: string | null } = {}) {
   const settings = await getSetting('booking');
   if (!settings.enabled) throw badRequest('BOOKING_DISABLED', 'Online booking is currently closed');
   const holdToken = randomToken();
+  const holderKey = holder.key ? sha256(holder.key) : null;
+  const holderIp = holder.ip ?? null;
 
   const booking = await withSlotConflict(() =>
     prisma.$transaction(async (tx) => {
       await expireStaleHolds(tx, input.courtId);
+      // One active hold per browser: picking new times replaces the previous hold.
+      if (holderKey) {
+        const previous = await tx.booking.findMany({ where: { status: 'HELD', holderKey }, select: { id: true } });
+        for (const p of previous) {
+          await tx.bookingSlot.deleteMany({ where: { bookingId: p.id } });
+          await tx.booking.update({ where: { id: p.id }, data: { status: 'EXPIRED', holdTokenHash: null } });
+          await recordStatus(tx, p.id, 'HELD', 'EXPIRED', null, 'Replaced by a newer hold');
+        }
+      }
+      if (holderIp) {
+        const active = await tx.booking.count({ where: { status: 'HELD', holderIp, holdExpiresAt: { gt: new Date() } } });
+        if (active >= MAX_HOLDS_PER_IP)
+          throw conflict('TOO_MANY_HOLDS', 'You already have reservations in progress. Finish or release them first.');
+      }
       const { chosen } = await resolveSlots(tx, input.courtId, input.date, input.startTimes);
+      // A court with no price configured yet (0 OMR) cannot be booked online.
+      if (chosen.some((s) => s.priceBaisa <= 0))
+        throw badRequest('PRICE_NOT_SET', 'Online booking for this court opens soon. Please call the club to book.');
       const subtotal = chosen.reduce((a, s) => a + s.priceBaisa, 0);
       const created = await tx.booking.create({
         data: {
@@ -160,6 +190,8 @@ export async function createHold(input: { courtId: string; date: string; startTi
           totalBaisa: subtotal,
           holdExpiresAt: new Date(Date.now() + settings.holdMinutes * 60_000),
           holdTokenHash: sha256(holdToken),
+          holderKey,
+          holderIp,
         },
         include: bookingInclude,
       });
@@ -210,25 +242,27 @@ export interface ConfirmInput {
   promoCode?: string | null;
 }
 
+/**
+ * Find or create the customer record a booking/order belongs to.
+ *
+ * Security: phone numbers are not verified, so a phone must never link or expose another person's
+ * history. Signed-in users only ever use the record tied to their own account; guests share a
+ * guest-only record per phone (guests cannot list history, they use per-booking access tokens).
+ * Existing records are never overwritten — what the person typed is stored on the booking/order.
+ */
 export async function upsertCustomer(tx: Tx, data: { name: string; phone: string; email?: string | null; userId?: string | null }) {
-  const existing = await tx.customer.findUnique({ where: { phone: data.phone } });
-  if (existing) {
-    return tx.customer.update({
-      where: { id: existing.id },
-      data: {
-        name: data.name,
-        email: data.email || existing.email,
-        // Link a guest record to the signed-in account; never move it between two accounts.
-        ...(data.userId && !existing.userId ? { userId: data.userId } : {}),
-      },
-    });
-  }
-  // The signed-in user may already own a customer record under another phone number.
   if (data.userId) {
     const mine = await tx.customer.findUnique({ where: { userId: data.userId } });
-    if (mine) return tx.customer.update({ where: { id: mine.id }, data: { name: data.name, phone: data.phone, email: data.email || mine.email } });
+    if (mine) return mine;
+    return tx.customer.create({ data: { name: data.name, phone: data.phone, email: data.email || null, userId: data.userId } });
   }
-  return tx.customer.create({ data: { name: data.name, phone: data.phone, email: data.email || null, userId: data.userId ?? null } });
+  const guest = await tx.customer.findFirst({ where: { phone: data.phone, userId: null }, orderBy: { createdAt: 'asc' } });
+  if (guest) {
+    // Only fill in a missing email; never replace what is already on file.
+    if (!guest.email && data.email) return tx.customer.update({ where: { id: guest.id }, data: { email: data.email } });
+    return guest;
+  }
+  return tx.customer.create({ data: { name: data.name, phone: data.phone, email: data.email || null } });
 }
 
 export async function confirmHold(input: ConfirmInput, userId?: string | null) {
@@ -256,6 +290,9 @@ export async function confirmHold(input: ConfirmInput, userId?: string | null) {
       data: {
         status,
         customerId: customer.id,
+        contactName: input.name,
+        contactPhone: input.phone,
+        contactEmail: input.email || null,
         players: input.players,
         notes: input.notes || null,
         promotionId: promotion?.id ?? null,
@@ -393,6 +430,9 @@ export async function adminCreate(input: AdminBookingInput, actorId: string) {
           reference: await uniqueReference(tx),
           courtId: input.courtId,
           customerId: customer.id,
+          contactName: input.name,
+          contactPhone: input.phone,
+          contactEmail: input.email || null,
           startAt: new Date(chosen[0].startAt),
           endAt: new Date(chosen[chosen.length - 1].endAt),
           durationMinutes: chosen.length * settings.slotMinutes,

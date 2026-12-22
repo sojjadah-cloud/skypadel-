@@ -182,6 +182,8 @@ const en = {
     paymentStatuses: { UNPAID: 'Unpaid', PENDING: 'Payment pending', PAID: 'Paid', FAILED: 'Payment failed', REFUNDED: 'Refunded' },
     modes: { PENDING_CONFIRMATION: 'Club confirms, pay at the club', PAY_AT_VENUE: 'Instant confirmation, pay at the club', ONLINE: 'Pay online when booking' },
     errors: {
+      TOO_MANY_HOLDS: 'You already have reservations in progress. Finish or release them first.',
+      PRICE_NOT_SET: 'Online booking for this court opens soon. Please call the club to book.',
       SLOT_TAKEN: 'Sorry — that time was just booked by someone else. Please choose another.',
       HOLD_EXPIRED: 'Your hold expired. Please choose your time again.',
       INVALID_PROMO: 'This promo code is not valid.',

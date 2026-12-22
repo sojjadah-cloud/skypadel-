@@ -49,3 +49,5 @@ const limiter = (windowMs: number, limit: number) =>
 export const apiLimiter = limiter(60_000, 300);
 export const authLimiter = limiter(15 * 60_000, 20);
 export const writeLimiter = limiter(60_000, 30);
+/** Creating holds blocks courts for others, so it is limited more tightly. */
+export const holdLimiter = limiter(10 * 60_000, 15);

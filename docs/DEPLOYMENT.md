@@ -37,6 +37,10 @@ Run the API with `node backend/dist/server.js` (env from `backend/.env` or your 
 
 Never commit `.env`. It is in `.gitignore`.
 
+Production safety checks: with `NODE_ENV=production` the API refuses to start if `TRUST_PROXY` is not set or `PUBLIC_SITE_URL` still points at localhost. Session cookies are `Secure` in production unless `COOKIE_SECURE=false` is set explicitly.
+
+Email: no provider is connected yet. Password-reset messages are only printed to the log in local development; in production they are dropped (the body, which contains the reset link, is never logged). Connect a provider in `backend/src/common/mailer.ts` before relying on password reset.
+
 ## 3. nginx example
 
 ```nginx

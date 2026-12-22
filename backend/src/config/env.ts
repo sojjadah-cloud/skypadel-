@@ -29,8 +29,23 @@ if (!parsed.success) {
   process.exit(1);
 }
 
+const isProd = parsed.data.NODE_ENV === 'production';
+if (isProd) {
+  const problems: string[] = [];
+  // Behind nginx, TRUST_PROXY=0 makes every visitor share one IP, so a single client could
+  // exhaust the login/booking rate limits for everyone. Require an explicit decision.
+  if (process.env.TRUST_PROXY === undefined) problems.push('TRUST_PROXY must be set (1 when running behind nginx or another reverse proxy, 0 if not).');
+  if (/localhost|127\.0\.0\.1/.test(parsed.data.PUBLIC_SITE_URL)) problems.push('PUBLIC_SITE_URL must be the public https address of the site.');
+  if (problems.length) {
+    console.error('Refusing to start in production:\n - ' + problems.join('\n - '));
+    process.exit(1);
+  }
+}
+
 export const env = {
   ...parsed.data,
+  // Session cookies are always Secure in production unless explicitly disabled.
+  COOKIE_SECURE: parsed.data.COOKIE_SECURE || (isProd && process.env.COOKIE_SECURE !== 'false'),
   origins: parsed.data.APP_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean),
   isProd: parsed.data.NODE_ENV === 'production',
   isTest: parsed.data.NODE_ENV === 'test',

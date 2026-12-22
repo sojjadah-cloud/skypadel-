@@ -70,14 +70,10 @@ authRouter.post('/register', authLimiter, async (req, res) => {
         passwordHash: await hashPassword(body.password),
       },
     });
-    // Link to an existing guest customer record with the same phone, or create one.
+    // The account gets its own customer record. Guest records with the same phone are never
+    // linked: the phone number is unverified and would expose someone else's history.
     if (body.phone) {
-      const existing = await tx.customer.findUnique({ where: { phone: body.phone } });
-      if (existing && !existing.userId) {
-        await tx.customer.update({ where: { id: existing.id }, data: { userId: u.id, email: body.email } });
-      } else if (!existing) {
-        await tx.customer.create({ data: { userId: u.id, name: body.name, phone: body.phone, email: body.email } });
-      }
+      await tx.customer.create({ data: { userId: u.id, name: body.name, phone: body.phone, email: body.email } });
     }
     return u;
   });
@@ -155,10 +151,15 @@ authRouter.post('/reset-password', authLimiter, async (req, res) => {
   const body = z.object({ token: z.string().min(20), password: Password }).parse(req.body);
   const rec = await prisma.passwordResetToken.findUnique({ where: { tokenHash: sha256(body.token) } });
   if (!rec || rec.usedAt || rec.expiresAt < new Date()) throw badRequest('INVALID_TOKEN', 'This reset link is invalid or has expired');
-  await prisma.$transaction([
-    prisma.user.update({ where: { id: rec.userId }, data: { passwordHash: await hashPassword(body.password) } }),
-    prisma.passwordResetToken.update({ where: { id: rec.id }, data: { usedAt: new Date() } }),
-    prisma.session.deleteMany({ where: { userId: rec.userId } }),
-  ]);
+  const passwordHash = await hashPassword(body.password);
+  await prisma.$transaction(async (tx) => {
+    // Claim the token atomically so two concurrent requests cannot both use it.
+    const claimed = await tx.passwordResetToken.updateMany({ where: { id: rec.id, usedAt: null, expiresAt: { gt: new Date() } }, data: { usedAt: new Date() } });
+    if (claimed.count !== 1) throw badRequest('INVALID_TOKEN', 'This reset link is invalid or has expired');
+    await tx.user.update({ where: { id: rec.userId }, data: { passwordHash } });
+    // Invalidate every other outstanding reset link and all sessions for this account.
+    await tx.passwordResetToken.updateMany({ where: { userId: rec.userId, usedAt: null }, data: { usedAt: new Date() } });
+    await tx.session.deleteMany({ where: { userId: rec.userId } });
+  });
   res.status(204).end();
 });

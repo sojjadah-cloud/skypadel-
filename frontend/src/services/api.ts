@@ -69,6 +69,20 @@ export const api = {
   put: <T>(path: string, body?: unknown) => request<T>('PUT', path, body ?? {}),
   patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, body ?? {}),
   del: <T>(path: string, body?: unknown) => request<T>('DELETE', path, body),
+  /** Fire-and-forget request that survives page unload (used to release booking holds). */
+  keepalive: (method: 'DELETE' | 'POST', path: string, body?: unknown) => {
+    try {
+      void fetch(`${BASE}${path}`, {
+        method,
+        credentials: 'include',
+        keepalive: true,
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken() },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      }).catch(() => undefined);
+    } catch {
+      /* page is going away; nothing to do */
+    }
+  },
   upload: (file: File) => {
     const fd = new FormData();
     fd.append('file', file);

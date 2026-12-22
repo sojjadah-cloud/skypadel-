@@ -216,7 +216,21 @@ export default function CheckoutPage() {
               </div>
               {problems && <Alert tone="danger">{t('cart.fixProblems')}</Alert>}
               <div className="flex gap-2">
-                <Input placeholder={t('booking.promo')} aria-label={t('booking.promo')} value={promo} onChange={(e) => setPromo(e.target.value.toUpperCase())} className="uppercase" />
+                <Input
+                  placeholder={t('booking.promo')}
+                  aria-label={t('booking.promo')}
+                  value={promo}
+                  onChange={(e) => setPromo(e.target.value.toUpperCase())}
+                  // Enter applies the code; it must never submit (place) the order.
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      if (promo.trim()) setAppliedPromo(promo.trim());
+                    }
+                  }}
+                  enterKeyHint="done"
+                  className="uppercase"
+                />
                 <Button type="button" variant="outline" className="h-12 text-navy" disabled={!promo.trim()} onClick={() => setAppliedPromo(promo.trim())}>
                   {t('booking.apply')}
                 </Button>

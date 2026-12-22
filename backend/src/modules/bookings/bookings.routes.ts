@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../../common/prisma.js';
-import { noStore } from '../../common/http.js';
-import { writeLimiter } from '../../common/security.js';
+import { CSRF_COOKIE, noStore } from '../../common/http.js';
+import { holdLimiter, writeLimiter } from '../../common/security.js';
 import { requireAuth } from '../auth/auth.middleware.js';
 import { availabilityForDates, calendarSummary } from '../courts/availability.service.js';
 import { getSetting } from '../settings/settings.service.js';
@@ -53,9 +53,10 @@ const HoldSchema = z.object({
   startTimes: z.array(z.string().datetime()).min(1).max(6),
 });
 
-bookingsRouter.post('/holds', writeLimiter, async (req, res) => {
+bookingsRouter.post('/holds', holdLimiter, async (req, res) => {
   const body = HoldSchema.parse(req.body);
-  res.status(201).json(await createHold(body));
+  // The CSRF cookie identifies the browser; together with the IP it caps concurrent holds.
+  res.status(201).json(await createHold(body, { key: req.cookies?.[CSRF_COOKIE] ?? null, ip: req.ip ?? null }));
 });
 
 const HoldAuth = z.object({ holdToken: z.string().min(20) });

@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { Route, Routes, useLocation } from 'react-router';
 import { SiteLayout } from '@/components/layout/SiteChrome';
 import { Loader } from '@/components/ui/Feedback';
+import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { useSettings } from '@/hooks/data';
 import { applyDefaultLanguage } from '@/services/i18n';
 import HomePage from '@/pages/HomePage';
@@ -28,16 +29,19 @@ export function App() {
 
   if (loc.pathname.startsWith('/admin')) {
     return (
-      <Suspense fallback={<Loader className="min-h-screen" />}>
-        <Routes>
-          <Route path="/admin/*" element={<AdminApp />} />
-        </Routes>
-      </Suspense>
+      <ErrorBoundary resetKey={loc.pathname} className="min-h-screen justify-center">
+        <Suspense fallback={<Loader className="min-h-screen" />}>
+          <Routes>
+            <Route path="/admin/*" element={<AdminApp />} />
+          </Routes>
+        </Suspense>
+      </ErrorBoundary>
     );
   }
 
   return (
     <SiteLayout>
+      <ErrorBoundary resetKey={loc.pathname}>
       <Suspense fallback={<Loader className="min-h-[60vh]" />}>
         <Routes>
           <Route path="/" element={<HomePage />} />
@@ -48,10 +52,10 @@ export function App() {
           <Route path="/store/product/:slug" element={<ProductPage />} />
           <Route path="/checkout" element={<CheckoutPage />} />
           <Route path="/orders/:orderNumber" element={<OrderPage />} />
-          <Route path="/login" element={<AuthPages mode="login" />} />
-          <Route path="/register" element={<AuthPages mode="register" />} />
-          <Route path="/forgot-password" element={<AuthPages mode="forgot" />} />
-          <Route path="/reset-password" element={<AuthPages mode="reset" />} />
+          <Route path="/login" element={<AuthPages key="login" mode="login" />} />
+          <Route path="/register" element={<AuthPages key="register" mode="register" />} />
+          <Route path="/forgot-password" element={<AuthPages key="forgot" mode="forgot" />} />
+          <Route path="/reset-password" element={<AuthPages key="reset" mode="reset" />} />
           <Route path="/account" element={<AccountPage />} />
           <Route path="/about" element={<InfoPages page="about" />} />
           <Route path="/contact" element={<InfoPages page="contact" />} />
@@ -60,6 +64,7 @@ export function App() {
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>
+      </ErrorBoundary>
     </SiteLayout>
   );
 }

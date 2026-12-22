@@ -73,7 +73,9 @@ model Customer {
   userId    String?  @unique
   user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
   name      String
-  phone     String   @unique
+  /// Not unique: an account's record and a guest record may share a phone number, because a
+  /// phone number is never verified and must not grant access to someone else's history.
+  phone     String
   email     String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -81,6 +83,7 @@ model Customer {
   bookings Booking[]
   orders   Order[]
 
+  @@index([phone])
   @@index([email])
   @@index([name])
 }
@@ -184,6 +187,13 @@ model Booking {
   court           Court                @relation(fields: [courtId], references: [id])
   customerId      String?
   customer        Customer?            @relation(fields: [customerId], references: [id])
+  /// Contact details as entered for this booking (the shared customer record is never overwritten).
+  contactName     String?
+  contactPhone    String?
+  contactEmail    String?
+  /// Anonymous holder fingerprint (hashed browser key) and IP, used to cap concurrent holds.
+  holderKey       String?
+  holderIp        String?
   startAt         DateTime
   endAt           DateTime
   durationMinutes Int
@@ -213,6 +223,8 @@ model Booking {
   @@index([courtId, startAt])
   @@index([status])
   @@index([customerId])
+  @@index([status, holderKey])
+  @@index([status, holderIp])
   @@index([startAt])
 }
 
@@ -401,6 +413,8 @@ model Order {
   promotion         Promotion?         @relation(fields: [promotionId], references: [id])
   /// Client-generated key; a retried checkout returns the existing order instead of creating a duplicate.
   idempotencyKey    String             @unique
+  /// Cart that placed the order; a retried submission is honoured only from the same cart or account.
+  idempotencyScope  String?
   accessTokenHash   String?
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt

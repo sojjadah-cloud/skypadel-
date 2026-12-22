@@ -21,7 +21,7 @@ export function serializeOrder(o: OrderFull) {
   const { accessTokenHash: _a, idempotencyKey: _i, ...rest } = o;
   return {
     ...rest,
-    customer: { id: o.customer.id, name: o.customer.name, phone: o.customer.phone, email: o.customer.email },
+    customer: { id: o.customer.id, name: o.contactName, phone: o.contactPhone, email: o.contactEmail },
     createdAt: o.createdAt.toISOString(),
     updatedAt: o.updatedAt.toISOString(),
   };
@@ -53,9 +53,13 @@ export async function placeOrder(cart: CartFull | null, input: CheckoutInput, us
   const store = await getSetting('store');
   if (!store.enabled) throw badRequest('STORE_DISABLED', 'The store is currently closed');
 
-  // A retried submission returns the order that was already created.
+  // A retried submission returns the order that was already created — but only to the same cart
+  // or signed-in account. Anyone else holding the key learns nothing (no order data, no token).
   const existing = await prisma.order.findUnique({ where: { idempotencyKey: input.idempotencyKey }, include: orderInclude });
   if (existing) {
+    const sameCart = !!cart && !!existing.idempotencyScope && existing.idempotencyScope === cart.id;
+    const sameUser = !!userId && existing.customer?.userId === userId;
+    if (!sameCart && !sameUser) throw conflict('IDEMPOTENCY_CONFLICT', 'This checkout was already submitted');
     const accessToken = randomToken();
     await prisma.order.update({ where: { id: existing.id }, data: { accessTokenHash: sha256(accessToken) } });
     return { order: serializeOrder(existing), accessToken, paymentUrl: null, duplicate: true };
@@ -116,6 +120,7 @@ export async function placeOrder(cart: CartFull | null, input: CheckoutInput, us
           totalBaisa: q.total,
           promotionId: q.promotion?.id ?? null,
           idempotencyKey: input.idempotencyKey,
+          idempotencyScope: cart.id,
           accessTokenHash: sha256(accessToken),
           items: {
             create: cart.items.map((i) => {
@@ -142,7 +147,10 @@ export async function placeOrder(cart: CartFull | null, input: CheckoutInput, us
   } catch (err) {
     // Two identical submissions racing: the loser hits the idempotency unique index.
     const dup = await prisma.order.findUnique({ where: { idempotencyKey: input.idempotencyKey }, include: orderInclude });
-    if (dup) return { order: serializeOrder(dup), accessToken: null, paymentUrl: null, duplicate: true };
+    if (dup) {
+      if (dup.idempotencyScope !== cart.id) throw conflict('IDEMPOTENCY_CONFLICT', 'This checkout was already submitted');
+      return { order: serializeOrder(dup), accessToken: null, paymentUrl: null, duplicate: true };
+    }
     throw err;
   }
 

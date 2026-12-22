@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useForm } from 'react-hook-form';
@@ -117,6 +117,26 @@ export default function BookPage() {
     await api.del(`/api/bookings/holds/${h.booking.id}`, { holdToken: h.holdToken }).catch(() => undefined);
   };
 
+  // Release an unconfirmed hold when the customer leaves the flow (route change, tab close or
+  // reload), so the court is freed for others straight away instead of after the hold timer.
+  const pendingHold = useRef<Hold | null>(null);
+  useEffect(() => {
+    pendingHold.current = hold;
+  }, [hold]);
+  useEffect(() => {
+    const release = () => {
+      const h = pendingHold.current;
+      if (!h) return;
+      pendingHold.current = null;
+      api.keepalive('DELETE', `/api/bookings/holds/${h.booking.id}`, { holdToken: h.holdToken });
+    };
+    window.addEventListener('pagehide', release);
+    return () => {
+      window.removeEventListener('pagehide', release);
+      release();
+    };
+  }, []);
+
   const holdMut = useMutation({
     mutationFn: () => api.post<Hold>('/api/bookings/holds', { courtId: selected[0].courtId, date, startTimes: selected.map((s) => s.startAt) }),
     onSuccess: (h) => {
@@ -147,9 +167,10 @@ export default function BookPage() {
         holdToken: hold!.holdToken,
         ...details,
         email: details?.email || null,
-        promoCode: quote?.promotion?.code ?? (promo || null),
+        promoCode: quote?.promotion?.code ?? null,
       }),
     onSuccess: (r) => {
+      pendingHold.current = null; // confirmed: never release it
       rememberToken('booking', r.booking.reference, r.accessToken);
       void qc.invalidateQueries({ queryKey: ['availability'] });
       void qc.invalidateQueries({ queryKey: ['calendar'] });

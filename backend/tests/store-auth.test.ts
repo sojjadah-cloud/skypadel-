@@ -158,3 +158,97 @@ describe('auth & access control', () => {
     expect((await b.patch(`/api/bookings/${ref}/cancel`).send({})).status).toBe(404);
   });
 });
+
+describe('security regressions (audit)', () => {
+  beforeEach(resetDb);
+
+  it("does not hand a guest's history to someone who registers with their phone", async () => {
+    const courtId = (await seedCourt()).id;
+    const guest = await client();
+    const date = futureDate();
+    const [s] = await slotsFor(guest, date, courtId);
+    const hold = await guest.post('/api/bookings/holds').send({ courtId, date, startTimes: [s.startAt] });
+    const conf = await guest
+      .post('/api/bookings')
+      .send({ holdId: hold.body.booking.id, holdToken: hold.body.holdToken, name: 'Victim Guest', phone: '+96891000001', email: 'victim@test.local', players: 2 });
+    expect(conf.status).toBe(201);
+    const ref = conf.body.booking.reference;
+
+    const attacker = await client();
+    const reg = await attacker.post('/api/auth/register').send({ name: 'Attacker', email: 'x@test.local', password: 'a-long-password', phone: '+96891000001' });
+    expect(reg.status).toBe(201);
+    expect((await attacker.get('/api/bookings/my-bookings')).body.bookings).toHaveLength(0);
+    expect((await attacker.get(`/api/bookings/${ref}`)).status).toBe(404);
+    expect((await attacker.patch(`/api/bookings/${ref}/cancel`).send({})).status).toBe(404);
+
+    // Booking with the victim's phone while signed in does not touch the victim's record either.
+    const [, s2] = await slotsFor(attacker, date, courtId);
+    const h2 = await attacker.post('/api/bookings/holds').send({ courtId, date, startTimes: [s2.startAt] });
+    await attacker.post('/api/bookings').send({ holdId: h2.body.booking.id, holdToken: h2.body.holdToken, name: 'Someone Else', phone: '+96891000001', players: 2 });
+    const victim = await prisma.customer.findFirst({ where: { phone: '+96891000001', userId: null } });
+    expect(victim).toMatchObject({ name: 'Victim Guest', email: 'victim@test.local' });
+    expect((await attacker.get(`/api/bookings/${ref}`)).status).toBe(404);
+  });
+
+  it('keeps the contact details typed for each booking', async () => {
+    const courtId = (await seedCourt()).id;
+    const c = await client();
+    const date = futureDate();
+    const [a, b] = await slotsFor(c, date, courtId);
+    for (const [slot, name] of [[a, 'First Name'], [b, 'Second Name']] as const) {
+      const h = await c.post('/api/bookings/holds').send({ courtId, date, startTimes: [slot.startAt] });
+      const r = await c.post('/api/bookings').send({ holdId: h.body.booking.id, holdToken: h.body.holdToken, name, phone: '+96891000005', players: 2 });
+      expect(r.body.booking.customer.name).toBe(name);
+      expect(r.body.booking.customer).not.toHaveProperty('userId');
+    }
+    expect(await prisma.customer.count({ where: { phone: '+96891000005' } })).toBe(1);
+  });
+
+  it('refuses an order idempotency key replayed from another client', async () => {
+    const p = await seedProduct(3);
+    const owner = await client();
+    await owner.post('/api/cart/items').send({ variantId: p.variants[0].id, quantity: 1 });
+    const body = checkout();
+    expect((await owner.post('/api/orders').send(body)).status).toBe(201);
+
+    const other = await client();
+    const replay = await other.post('/api/orders').send({ ...body, name: 'Snooper' });
+    expect(replay.status).toBe(409);
+    expect(replay.body).not.toHaveProperty('order');
+    expect(replay.body).not.toHaveProperty('accessToken');
+    // The original customer can still retry.
+    expect((await owner.post('/api/orders').send(body)).status).toBe(200);
+  });
+});
+
+describe('booking abuse limits (audit)', () => {
+  beforeEach(resetDb);
+
+  it('keeps one active hold per browser: a new hold replaces the old one', async () => {
+    const courtId = (await seedCourt()).id;
+    const c = await client();
+    const date = futureDate();
+    const slots = await slotsFor(c, date, courtId);
+    const first = await c.post('/api/bookings/holds').send({ courtId, date, startTimes: [slots[0].startAt] });
+    const second = await c.post('/api/bookings/holds').send({ courtId, date, startTimes: [slots[3].startAt] });
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(201);
+    expect(await prisma.booking.count({ where: { status: 'HELD' } })).toBe(1);
+    const after = await slotsFor(await client(), date, courtId);
+    expect(after[0].status).toBe('available');
+    expect(after[3].status).toBe('held');
+    // The replaced hold can no longer be confirmed.
+    const late = await c.post('/api/bookings').send({ holdId: first.body.booking.id, holdToken: first.body.holdToken, name: 'Late', phone: '+96891000009', players: 2 });
+    expect(late.status).toBeGreaterThanOrEqual(400);
+  });
+
+  it('refuses online holds while the court has no price', async () => {
+    const courtId = (await seedCourt(0)).id;
+    const c = await client();
+    const date = futureDate();
+    const [s] = await slotsFor(c, date, courtId);
+    const res = await c.post('/api/bookings/holds').send({ courtId, date, startTimes: [s.startAt] });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('PRICE_NOT_SET');
+  });
+});
