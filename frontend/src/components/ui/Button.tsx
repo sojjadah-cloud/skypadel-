@@ -9,8 +9,8 @@ type Size = 'sm' | 'md' | 'lg';
 const base =
   'group relative inline-flex items-center justify-center gap-2 overflow-hidden whitespace-nowrap font-semibold transition-[background-color,color,border-color,transform] duration-300 ease-[var(--ease-out-expo)] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 focus-ring';
 const variants: Record<Variant, string> = {
-  primary: 'bg-navy text-white hover:bg-ink',
-  accent: 'bg-sky text-ink hover:bg-white',
+  primary: 'sheen bg-navy text-white hover:bg-ink',
+  accent: 'sheen bg-sky text-ink shadow-[0_10px_40px_-12px_rgba(79,195,209,.7)] hover:bg-white',
   outline: 'border border-current text-current hover:bg-current/5',
   ghost: 'text-current hover:bg-current/5',
   light: 'bg-white text-ink hover:bg-mist',

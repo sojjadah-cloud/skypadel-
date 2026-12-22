@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Instagram, Menu, Phone, ShoppingBag, User as UserIcon, X } from 'lucide-react';
 import { Logo } from '@/components/ui/Brand';
 import { ButtonLink } from '@/components/ui/Button';
+import { RouteTransition, ScrollProgress } from '@/components/ui/Motion';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { CartDrawer } from '@/features/cart/CartDrawer';
 import { useCart, useMe, useSettings } from '@/hooks/data';
@@ -223,9 +224,10 @@ export function SiteLayout({ children }: { children: ReactNode }) {
       <a href="#main" className="sr-only z-[100] rounded-md bg-sky px-4 py-2 font-semibold text-ink focus:not-sr-only focus:fixed focus:start-4 focus:top-4">
         {t('nav.skip')}
       </a>
+      <ScrollProgress />
       <Header onCart={() => setCartOpen(true)} overDark={overDark} />
       <main id="main" className={cn('min-h-[70vh]', !overDark && 'pt-[var(--header-h)]')}>
-        {children}
+        <RouteTransition routeKey={loc.pathname}>{children}</RouteTransition>
       </main>
       <Footer />
       <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />

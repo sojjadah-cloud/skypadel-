@@ -23,7 +23,7 @@ export default defineConfig({
       output: {
         manualChunks: {
           react: ['react', 'react-dom', 'react-router'],
-          motion: ['motion', 'gsap'],
+          motion: ['motion'],
           data: ['@tanstack/react-query', 'i18next', 'react-i18next', 'luxon'],
         },
       },

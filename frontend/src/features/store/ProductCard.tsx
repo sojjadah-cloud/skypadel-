@@ -152,7 +152,7 @@ function QuickView({ product, open, onClose }: { product: Product; open: boolean
     <Modal open={open} onClose={onClose} title={pick(product as unknown as Record<string, unknown>, 'name', lang)} wide>
       <div className="grid gap-6 sm:grid-cols-2">
         <div className="aspect-square overflow-hidden rounded-md bg-mist">
-          {img ? <img src={img.url} alt={lang === 'ar' ? img.altAr : img.altEn} className="size-full object-cover" /> : <ImageFallback className="size-full" />}
+          {img ? <img src={img.url} alt={lang === 'ar' ? img.altAr : img.altEn} className="size-full object-cover" /> : <ImageFallback seed={product.slug} className="size-full" />}
         </div>
         <div className="flex flex-col gap-5">
           <Price baisa={sel.variant?.priceBaisa ?? product.minPriceBaisa} compareAt={product.compareAtPriceBaisa} className="text-xl" />
@@ -193,7 +193,7 @@ export function ProductCard({ product, index = 0, tone = 'light' }: { product: P
           {img ? (
             <img src={img.url} alt={lang === 'ar' ? img.altAr : img.altEn} loading="lazy" decoding="async" className="size-full object-cover transition-transform duration-[1.2s] ease-[var(--ease-out-expo)] group-hover:scale-[1.06]" />
           ) : (
-            <ImageFallback className="size-full" />
+            <ImageFallback seed={product.slug} className="size-full" />
           )}
         </Link>
         <div className="pointer-events-none absolute start-3 top-3 flex flex-wrap gap-1.5">

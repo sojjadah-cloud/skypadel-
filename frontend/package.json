@@ -10,13 +10,13 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@fontsource-variable/cairo": "^5.2.5",
+    "@fontsource-variable/alexandria": "^5.3.1",
     "@fontsource-variable/manrope": "^5.2.5",
     "@fontsource/barlow-condensed": "^5.2.5",
+    "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
     "@hookform/resolvers": "^5.0.1",
     "@tanstack/react-query": "^5.75.0",
     "clsx": "^2.1.1",
-    "gsap": "^3.13.0",
     "i18next": "^25.0.2",
     "lucide-react": "^0.511.0",
     "luxon": "^3.6.1",

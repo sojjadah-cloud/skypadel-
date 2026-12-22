@@ -10,3 +10,4 @@ backend/uploads/*
 *.log
 .claude/settings.local.json
 frontend/dist/
+*.tsbuildinfo

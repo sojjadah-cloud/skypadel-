@@ -18,7 +18,7 @@ function Gallery({ product }: { product: Product }) {
   const lang = useLang();
   const [i, setI] = useState(0);
   const imgs = product.images;
-  if (!imgs.length) return <ImageFallback className="aspect-[4/5] rounded-lg" />;
+  if (!imgs.length) return <ImageFallback seed={product.slug} className="aspect-[4/5] rounded-lg" />;
   const img = imgs[i];
   return (
     <div className="flex flex-col gap-3 lg:flex-row-reverse">
@@ -136,7 +136,7 @@ export default function ProductPage() {
       </nav>
       <div className="container-x grid gap-10 lg:grid-cols-12 lg:gap-16">
         <div className="lg:col-span-7">
-          <Gallery product={p} />
+          <Gallery key={p.id} product={p} />
         </div>
         <div className="lg:col-span-5">
           <Detail key={p.id} product={p} />

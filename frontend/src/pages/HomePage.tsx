@@ -7,6 +7,7 @@ import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react'
 import { ArrowDown, ArrowUpRight, CalendarCheck2, Clock, Instagram, Phone } from 'lucide-react';
 import { ButtonLink } from '@/components/ui/Button';
 import { CourtArt, ImageFallback, Marquee } from '@/components/ui/Brand';
+import { Aurora, Floodlights } from '@/components/art/Art';
 import { ImageReveal, MaskedLines, Reveal, Stagger, StaggerItem } from '@/components/ui/Motion';
 import { ProductCard, ProductCardSkeleton } from '@/features/store/ProductCard';
 import { useSettings } from '@/hooks/data';
@@ -63,10 +64,12 @@ function Hero() {
 
   return (
     <section ref={ref} className="grain relative isolate flex min-h-[100svh] flex-col overflow-hidden bg-ink text-white">
-      {/* Atmosphere: deep navy light pool + court geometry */}
-      <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_80%_60%_at_70%_40%,#0a4673_0%,transparent_60%)] opacity-80" />
-      <motion.div style={{ y: yArt }} className="absolute -end-[18%] bottom-[-8%] -z-10 w-[120%] text-teal/70 sm:w-[95%] lg:-end-[6%] lg:w-[70%]">
-        <CourtArt className="aspect-[2/1] w-full" />
+      {/* Atmosphere: drifting light, floodlight beams, and an interactive 3D court */}
+      <Aurora />
+      <Floodlights />
+      <div aria-hidden className="absolute inset-x-0 bottom-0 -z-10 h-1/3 bg-gradient-to-t from-ink/90 to-transparent" />
+      <motion.div style={{ y: yArt }} className="absolute -end-[22%] bottom-[-6%] -z-10 w-[130%] text-sky/80 sm:w-[100%] lg:-end-[4%] lg:bottom-[-4%] lg:w-[72%]">
+        <CourtArt interactive className="w-full" />
       </motion.div>
 
       {heroImage && (
@@ -89,7 +92,7 @@ function Hero() {
           {site ? tl(site.heroEyebrow, lang) : '\u00a0'}
         </motion.p>
         <h1 className="display-xl max-w-[14ch] text-[clamp(3.6rem,13vw,11.5rem)]">
-          {site ? <MaskedLines lines={splitHeadline(title)} delay={0.15} lineClassName="[&:nth-child(1)]:text-white" /> : <span className="block h-[1.7em]" />}
+          {site ? <MaskedLines lines={splitHeadline(title)} delay={0.15} lastLineClassName="text-shine" /> : <span className="block h-[1.7em]" />}
         </h1>
         <div className="mt-10 grid gap-10 lg:grid-cols-12 lg:items-end">
           <motion.p
