@@ -1,13 +1,13 @@
 import { DateTime } from 'luxon';
-import type { Booking, BookingStatus, Prisma } from '@prisma/client';
+import { Prisma, type Booking, type BookingStatus } from '@prisma/client';
 import { prisma, isUniqueViolation, type Tx } from '../../common/prisma.js';
-import { badRequest, conflict, forbidden, notFound } from '../../common/errors.js';
+import { HttpError, badRequest, conflict, forbidden, notFound } from '../../common/errors.js';
 import { bookingReference, randomToken, sha256, safeEqual } from '../../common/crypto.js';
 import { CLUB_TZ, businessDateOf } from '../../common/time.js';
 import { env } from '../../config/env.js';
 import { getSetting } from '../settings/settings.service.js';
 import { availabilityForDates, type Slot } from '../courts/availability.service.js';
-import { resolveDiscount, consumePromotion } from '../promotions/promotions.service.js';
+import { resolveDiscount, consumePromotion, releasePromotion } from '../promotions/promotions.service.js';
 import { activeProvider } from '../payments/provider.js';
 
 const ACTIVE: BookingStatus[] = ['HELD', 'PENDING', 'CONFIRMED'];
@@ -71,25 +71,34 @@ async function recordStatus(tx: Tx, bookingId: string, from: BookingStatus | nul
   });
 }
 
-/** Expire stale holds (and unpaid online bookings past their payment window) and free their slots. */
+/**
+ * Expire stale holds (and unpaid online bookings past their payment window) and free their slots.
+ *
+ * Race-safe: candidate rows are locked with SKIP LOCKED and the expiry predicate is re-checked in
+ * the same UPDATE, so a booking a payment webhook is confirming at this moment is never expired.
+ * Timestamps are stored as UTC without a zone, so SQL compares against now() AT TIME ZONE 'UTC'.
+ */
 export async function expireStaleHolds(tx: Tx = prisma, courtId?: string) {
-  const now = new Date();
-  const stale = await tx.booking.findMany({
-    where: {
-      ...(courtId ? { courtId } : {}),
-      holdExpiresAt: { lt: now },
-      OR: [{ status: 'HELD' }, { status: 'PENDING', paymentMethod: 'ONLINE', paymentStatus: { in: ['PENDING', 'FAILED'] } }],
-    },
-    select: { id: true, status: true },
-  });
-  if (stale.length === 0) return 0;
-  const ids = stale.map((s) => s.id);
+  const courtFilter = courtId ? Prisma.sql`AND "courtId" = ${courtId}` : Prisma.empty;
+  const expired = await tx.$queryRaw<{ id: string; prev: BookingStatus; promotionId: string | null }[]>`
+    WITH stale AS (
+      SELECT id, status FROM "Booking"
+      WHERE "holdExpiresAt" < (now() AT TIME ZONE 'UTC') ${courtFilter}
+        AND (status = 'HELD' OR (status = 'PENDING' AND "paymentMethod" = 'ONLINE' AND "paymentStatus" IN ('PENDING', 'FAILED')))
+      FOR UPDATE SKIP LOCKED
+    )
+    UPDATE "Booking" b SET status = 'EXPIRED', "updatedAt" = (now() AT TIME ZONE 'UTC')
+    FROM stale WHERE b.id = stale.id
+    RETURNING b.id, stale.status AS prev, b."promotionId"`;
+  if (expired.length === 0) return 0;
+  const ids = expired.map((e) => e.id);
   await tx.bookingSlot.deleteMany({ where: { bookingId: { in: ids } } });
-  await tx.booking.updateMany({ where: { id: { in: ids } }, data: { status: 'EXPIRED' } });
   await tx.bookingStatusHistory.createMany({
-    data: stale.map((s) => ({ bookingId: s.id, fromStatus: s.status, toStatus: 'EXPIRED' as const, note: 'Hold expired' })),
+    data: expired.map((e) => ({ bookingId: e.id, fromStatus: e.prev, toStatus: 'EXPIRED' as const, note: e.prev === 'HELD' ? 'Hold expired' : 'Online payment not completed in time' })),
   });
-  return stale.length;
+  // Unpaid online bookings had consumed a promotion use at confirmation: give it back.
+  for (const e of expired) if (e.prev === 'PENDING' && e.promotionId) await releasePromotion(tx, e.promotionId);
+  return expired.length;
 }
 
 /**
@@ -313,20 +322,33 @@ export async function confirmHold(input: ConfirmInput, userId?: string | null) {
 
   let paymentUrl: string | null = null;
   if (provider) {
-    const session = await provider.createCheckout({
-      kind: 'booking',
-      reference: result.reference,
-      amountBaisa: result.totalBaisa,
-      description: `Court booking ${result.reference}`,
-      customerName: input.name,
-      customerPhone: input.phone,
-      successUrl: `${env.PUBLIC_SITE_URL}/booking/${result.reference}?t=${accessToken}&paid=1`,
-      cancelUrl: `${env.PUBLIC_SITE_URL}/booking/${result.reference}?t=${accessToken}&paid=0`,
-    });
-    await prisma.payment.create({
-      data: { bookingId: result.id, provider: provider.id, providerRef: session.providerRef, amountBaisa: result.totalBaisa, status: 'PENDING' },
-    });
-    paymentUrl = session.redirectUrl;
+    try {
+      const session = await provider.createCheckout({
+        kind: 'booking',
+        reference: result.reference,
+        amountBaisa: result.totalBaisa,
+        description: `Court booking ${result.reference}`,
+        customerName: input.name,
+        customerPhone: input.phone,
+        successUrl: `${env.PUBLIC_SITE_URL}/booking/${result.reference}?t=${accessToken}&paid=1`,
+        cancelUrl: `${env.PUBLIC_SITE_URL}/booking/${result.reference}?t=${accessToken}&paid=0`,
+      });
+      await prisma.payment.create({
+        data: { bookingId: result.id, provider: provider.id, providerRef: session.providerRef, amountBaisa: result.totalBaisa, status: 'PENDING' },
+      });
+      paymentUrl = session.redirectUrl;
+    } catch (err) {
+      // The payment page could not be opened: undo the booking so the court, the promotion use
+      // and the customer's chance to retry are not lost.
+      console.error(`[payments] checkout failed for booking ${result.reference}`, err);
+      await prisma.$transaction(async (tx) => {
+        await tx.bookingSlot.deleteMany({ where: { bookingId: result.id } });
+        await tx.booking.update({ where: { id: result.id }, data: { status: 'EXPIRED', holdExpiresAt: null } });
+        await recordStatus(tx, result.id, result.status, 'EXPIRED', null, 'Payment page could not be opened');
+        if (result.promotionId) await releasePromotion(tx, result.promotionId);
+      });
+      throw new HttpError(502, 'PAYMENT_UNAVAILABLE', 'Online payment is temporarily unavailable. Please try again in a few minutes.');
+    }
   }
   return { booking: serializeBooking(result, settings.cancellationCutoffHours), accessToken, paymentUrl };
 }
@@ -390,9 +412,12 @@ export async function setStatus(
         ...(to === 'CANCELLED' ? { cancelledAt: new Date(), cancelReason: opts.note ?? null } : {}),
         ...(reclaiming ? { cancelledAt: null, cancelReason: null } : {}),
         ...(to === 'CONFIRMED' && b.paymentMethod !== 'ONLINE' ? { holdExpiresAt: null } : {}),
+        // Cancelling something already paid: the money must go back — flag it for staff.
+        ...(releasing && b.paymentStatus === 'PAID' ? { paymentStatus: 'REFUND_DUE' as const } : {}),
       },
     });
-    await recordStatus(tx, id, b.status, to, opts.by, opts.note);
+    if (releasing && b.promotionId && b.paymentStatus !== 'PAID' && b.status !== 'HELD') await releasePromotion(tx, b.promotionId);
+    await recordStatus(tx, id, b.status, to, opts.by, releasing && b.paymentStatus === 'PAID' ? [opts.note, 'Refund due'].filter(Boolean).join(' — ') : opts.note);
     return updated;
   };
   return withSlotConflict(() => (opts.tx ? run(opts.tx) : prisma.$transaction(run)));

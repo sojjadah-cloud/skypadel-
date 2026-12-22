@@ -168,6 +168,7 @@ enum PaymentStatus {
   PAID
   FAILED
   REFUNDED
+  REFUND_DUE // paid, but the booking/order can no longer be honoured: staff must refund
 }
 
 enum BookingPaymentMethod {
@@ -415,6 +416,8 @@ model Order {
   idempotencyKey    String             @unique
   /// Cart that placed the order; a retried submission is honoured only from the same cart or account.
   idempotencyScope  String?
+  /// Online orders not paid by this time are cancelled and their stock returned.
+  paymentExpiresAt  DateTime?
   accessTokenHash   String?
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt

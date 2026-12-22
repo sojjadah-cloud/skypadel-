@@ -1,7 +1,7 @@
 export type L10n = { en: string; ar: string };
 export type Role = 'ADMIN' | 'STAFF' | 'CUSTOMER';
 export type BookingStatus = 'HELD' | 'PENDING' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW' | 'EXPIRED';
-export type PaymentStatus = 'UNPAID' | 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED';
+export type PaymentStatus = 'UNPAID' | 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED' | 'REFUND_DUE';
 export type FulfillmentStatus = 'PENDING' | 'CONFIRMED' | 'PROCESSING' | 'READY_FOR_PICKUP' | 'OUT_FOR_DELIVERY' | 'COMPLETED' | 'CANCELLED';
 export type PaymentMode = 'PAY_AT_VENUE' | 'PENDING_CONFIRMATION' | 'ONLINE';
 

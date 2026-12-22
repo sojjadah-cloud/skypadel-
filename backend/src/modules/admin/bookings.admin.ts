@@ -97,7 +97,7 @@ bookingsAdmin.post('/', async (req, res) => {
 const PatchSchema = z.object({
   status: z.enum(['PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED', 'NO_SHOW']).optional(),
   statusNote: z.string().trim().max(300).optional(),
-  paymentStatus: z.enum(['UNPAID', 'PENDING', 'PAID', 'FAILED', 'REFUNDED']).optional(),
+  paymentStatus: z.enum(['UNPAID', 'PENDING', 'PAID', 'FAILED', 'REFUND_DUE', 'REFUNDED']).optional(),
   players: z.number().int().min(1).max(8).optional(),
   notes: z.string().trim().max(500).nullable().optional(),
   reschedule: z

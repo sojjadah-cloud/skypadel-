@@ -12,7 +12,7 @@ import { formatDateTime, formatOMR } from '@/utils/format';
 import type { FulfillmentStatus, Order, PaymentStatus } from '@/types/api';
 
 const FLOW: FulfillmentStatus[] = ['PENDING', 'CONFIRMED', 'PROCESSING', 'READY_FOR_PICKUP', 'OUT_FOR_DELIVERY', 'COMPLETED', 'CANCELLED'];
-const PAY: PaymentStatus[] = ['UNPAID', 'PENDING', 'PAID', 'FAILED', 'REFUNDED'];
+const PAY: PaymentStatus[] = ['UNPAID', 'PENDING', 'PAID', 'FAILED', 'REFUND_DUE', 'REFUNDED'];
 
 function OrderDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const { t } = useTranslation();
@@ -79,7 +79,7 @@ export default function OrdersAdmin() {
   const lang = useLang();
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
-  const [pay, setPay] = useState('');
+  const [pay, setPay] = useState(() => new URLSearchParams(window.location.search).get('payment') ?? '');
   const [page, setPage] = useState(1);
   const [openId, setOpenId] = useState<string | null>(null);
   const list = useQuery({

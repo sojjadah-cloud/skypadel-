@@ -18,6 +18,7 @@ interface Dash {
   popularProducts: { productId: string | null; nameEn: string; nameAr: string; units: number; revenueBaisa: number }[];
   occupancy: { last7: { bookedHours: number; totalHours: number; rate: number }; next7: { bookedHours: number; totalHours: number; rate: number } };
   bookingsPerDay: { date: string; count: number }[];
+  refundDue?: { bookings: number; orders: number };
   lowStock: { variantId: string; sku: string; size: string | null; product: { nameEn: string; nameAr: string; slug: string }; quantity: number }[];
   recentBookings: { id: string; reference: string; status: BookingStatus; court: { nameEn: string; nameAr: string }; customer: { name: string; phone: string } | null; startAt: string; totalBaisa: number; paymentStatus: PaymentStatus }[];
   recentOrders: { id: string; orderNumber: string; contactName: string; totalBaisa: number; status: FulfillmentStatus; paymentStatus: PaymentStatus; createdAt: string }[];
@@ -97,6 +98,22 @@ export default function DashboardPage() {
         <p className="mt-1 text-sm text-muted">{formatDate(new Date().toISOString(), lang)}</p>
       </PageHeader>
       <SetupChecklist />
+      {d.refundDue && d.refundDue.bookings + d.refundDue.orders > 0 && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-danger/30 bg-danger/5 px-5 py-4 text-sm">
+          <AlertTriangle className="size-5 shrink-0 text-danger" aria-hidden />
+          <p className="flex-1 font-medium text-text">{t('admin.dash.refundDue', { bookings: d.refundDue.bookings, orders: d.refundDue.orders })}</p>
+          {d.refundDue.orders > 0 && (
+            <Link to="/admin/orders?payment=REFUND_DUE" className="font-semibold text-danger underline-offset-4 hover:underline">
+              {t('admin.nav.orders')}
+            </Link>
+          )}
+          {d.refundDue.bookings > 0 && (
+            <Link to="/admin/bookings" className="font-semibold text-danger underline-offset-4 hover:underline">
+              {t('admin.nav.bookings')}
+            </Link>
+          )}
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label={t('admin.dash.today')} value={n(d.bookings.today)} to="/admin/bookings" />
         <Stat label={t('admin.dash.upcoming')} value={n(d.bookings.upcoming)} to="/admin/bookings" delay={0.04} />

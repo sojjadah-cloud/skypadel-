@@ -1,11 +1,11 @@
 import type { FulfillmentStatus, Prisma } from '@prisma/client';
 import { prisma, type Tx } from '../../common/prisma.js';
-import { badRequest, conflict, notFound } from '../../common/errors.js';
+import { HttpError, badRequest, conflict, notFound } from '../../common/errors.js';
 import { orderNumber, randomToken, sha256, safeEqual } from '../../common/crypto.js';
 import { env } from '../../config/env.js';
 import { getSetting } from '../settings/settings.service.js';
 import { deliveryFee, type CartFull } from '../cart/cart.service.js';
-import { resolveDiscount, consumePromotion } from '../promotions/promotions.service.js';
+import { resolveDiscount, consumePromotion, releasePromotion } from '../promotions/promotions.service.js';
 import { upsertCustomer } from '../bookings/bookings.service.js';
 import { activeProvider } from '../payments/provider.js';
 
@@ -91,7 +91,7 @@ export async function placeOrder(cart: CartFull | null, input: CheckoutInput, us
         if (!v.isActive || v.product.status !== 'ACTIVE') throw conflict('ITEM_UNAVAILABLE', `${v.product.nameEn} is no longer available`);
         // Atomic conditional decrement: never sells stock that is not there, even under concurrency.
         const n = await tx.$executeRaw`
-          UPDATE "Inventory" SET quantity = quantity - ${item.quantity}, "updatedAt" = now()
+          UPDATE "Inventory" SET quantity = quantity - ${item.quantity}, "updatedAt" = (now() AT TIME ZONE 'UTC')
           WHERE "variantId" = ${v.id} AND quantity >= ${item.quantity}`;
         if (n !== 1) throw conflict('OUT_OF_STOCK', `Not enough stock for ${v.product.nameEn}${v.size ? ` (${v.size})` : ''}`, { variantId: v.id });
       }
@@ -107,6 +107,7 @@ export async function placeOrder(cart: CartFull | null, input: CheckoutInput, us
           customerId: customer.id,
           paymentMethod: input.paymentMethod,
           paymentStatus: input.paymentMethod === 'ONLINE' ? 'PENDING' : 'UNPAID',
+          paymentExpiresAt: input.paymentMethod === 'ONLINE' ? new Date(Date.now() + ORDER_PAYMENT_WINDOW_MIN * 60_000) : null,
           fulfillmentMethod: input.fulfillmentMethod,
           contactName: input.name,
           contactPhone: input.phone,
@@ -157,20 +158,39 @@ export async function placeOrder(cart: CartFull | null, input: CheckoutInput, us
   let paymentUrl: string | null = null;
   const provider = input.paymentMethod === 'ONLINE' ? activeProvider() : null;
   if (provider) {
-    const session = await provider.createCheckout({
-      kind: 'order',
-      reference: order.orderNumber,
-      amountBaisa: order.totalBaisa,
-      description: `Order ${order.orderNumber}`,
-      customerName: input.name,
-      customerPhone: input.phone,
-      successUrl: `${env.PUBLIC_SITE_URL}/orders/${order.orderNumber}?t=${accessToken}&paid=1`,
-      cancelUrl: `${env.PUBLIC_SITE_URL}/orders/${order.orderNumber}?t=${accessToken}&paid=0`,
-    });
-    await prisma.payment.create({
-      data: { orderId: order.id, provider: provider.id, providerRef: session.providerRef, amountBaisa: order.totalBaisa },
-    });
-    paymentUrl = session.redirectUrl;
+    try {
+      const session = await provider.createCheckout({
+        kind: 'order',
+        reference: order.orderNumber,
+        amountBaisa: order.totalBaisa,
+        description: `Order ${order.orderNumber}`,
+        customerName: input.name,
+        customerPhone: input.phone,
+        successUrl: `${env.PUBLIC_SITE_URL}/orders/${order.orderNumber}?t=${accessToken}&paid=1`,
+        cancelUrl: `${env.PUBLIC_SITE_URL}/orders/${order.orderNumber}?t=${accessToken}&paid=0`,
+      });
+      await prisma.payment.create({
+        data: { orderId: order.id, provider: provider.id, providerRef: session.providerRef, amountBaisa: order.totalBaisa },
+      });
+      paymentUrl = session.redirectUrl;
+    } catch (err) {
+      // The payment page could not be opened: cancel the order (stock and promotion use return)
+      // and put the items back in the cart so the customer can simply try again.
+      console.error(`[payments] checkout failed for order ${order.orderNumber}`, err);
+      await prisma.$transaction(async (tx) => {
+        await updateOrderStatus(order.id, 'CANCELLED', { tx });
+        await tx.order.update({ where: { id: order.id }, data: { idempotencyKey: `${order.idempotencyKey}:failed:${order.id}` } });
+        for (const item of order.items) {
+          if (!item.variantId) continue;
+          await tx.cartItem.upsert({
+            where: { cartId_variantId: { cartId: cart!.id, variantId: item.variantId } },
+            create: { cartId: cart!.id, variantId: item.variantId, quantity: item.quantity },
+            update: { quantity: item.quantity },
+          });
+        }
+      });
+      throw new HttpError(502, 'PAYMENT_UNAVAILABLE', 'Online payment is temporarily unavailable. Your cart has been kept — please try again in a few minutes.');
+    }
   }
   return { order: serializeOrder(order), accessToken, paymentUrl, duplicate: false };
 }
@@ -194,9 +214,15 @@ const ORDER_FLOW: Record<FulfillmentStatus, FulfillmentStatus[]> = {
   CANCELLED: [],
 };
 
-/** Change fulfilment status. Cancelling returns the items to stock. */
-export async function updateOrderStatus(id: string, to: FulfillmentStatus) {
-  return prisma.$transaction(async (tx) => {
+/** How long an online order may stay unpaid before it is cancelled and its stock returned. */
+export const ORDER_PAYMENT_WINDOW_MIN = 30;
+
+/**
+ * Change fulfilment status. Cancelling returns the items to stock, gives back an unpaid order's
+ * promotion use, and flags a paid order for refund.
+ */
+export async function updateOrderStatus(id: string, to: FulfillmentStatus, opts: { tx?: Tx } = {}) {
+  const run = async (tx: Tx) => {
     await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${id} FOR UPDATE`;
     const o = await tx.order.findUnique({ where: { id }, include: { items: true } });
     if (!o) throw notFound('Order');
@@ -207,7 +233,39 @@ export async function updateOrderStatus(id: string, to: FulfillmentStatus) {
         if (item.variantId)
           await tx.inventory.updateMany({ where: { variantId: item.variantId }, data: { quantity: { increment: item.quantity } } });
       }
+      if (o.promotionId && o.paymentStatus !== 'PAID') await releasePromotion(tx, o.promotionId);
     }
-    return tx.order.update({ where: { id }, data: { status: to } });
-  });
+    return tx.order.update({
+      where: { id },
+      data: {
+        status: to,
+        ...(to === 'CANCELLED' && o.paymentStatus === 'PAID' ? { paymentStatus: 'REFUND_DUE' as const } : {}),
+        ...(to === 'CANCELLED' ? { paymentExpiresAt: null } : {}),
+      },
+    });
+  };
+  return opts.tx ? run(opts.tx) : prisma.$transaction(run);
+}
+
+/** Cancel online orders whose payment window has passed (stock goes back on sale). Race-safe. */
+export async function expireUnpaidOrders() {
+  const due = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT id FROM "Order"
+    WHERE "paymentMethod" = 'ONLINE' AND status = 'PENDING' AND "paymentStatus" IN ('PENDING', 'FAILED')
+      AND "paymentExpiresAt" < (now() AT TIME ZONE 'UTC')
+    LIMIT 100`;
+  let n = 0;
+  for (const { id } of due) {
+    const done = await prisma.$transaction(async (tx) => {
+      // Re-check under the row lock: a payment webhook may have just confirmed it.
+      const locked = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM "Order" WHERE id = ${id} AND status = 'PENDING' AND "paymentStatus" IN ('PENDING', 'FAILED')
+          AND "paymentExpiresAt" < (now() AT TIME ZONE 'UTC') FOR UPDATE SKIP LOCKED`;
+      if (!locked.length) return false;
+      await updateOrderStatus(id, 'CANCELLED', { tx });
+      return true;
+    });
+    if (done) n++;
+  }
+  return n;
 }

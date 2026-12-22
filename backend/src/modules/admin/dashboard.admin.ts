@@ -85,8 +85,14 @@ dashboardAdmin.get('/', async (_req, res) => {
     WHERE status NOT IN ('HELD','EXPIRED','CANCELLED') AND "startAt" >= ${pastStart} AND "startAt" < ${todayEnd}
     GROUP BY 1 ORDER BY 1`;
 
+  const [refundDueBookings, refundDueOrders] = await Promise.all([
+    prisma.booking.count({ where: { paymentStatus: 'REFUND_DUE' } }),
+    prisma.order.count({ where: { paymentStatus: 'REFUND_DUE' } }),
+  ]);
+
   res.json({
     generatedAt: new Date().toISOString(),
+    refundDue: { bookings: refundDueBookings, orders: refundDueOrders },
     bookings: {
       total: totalBookings,
       today: todayBookings,

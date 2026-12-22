@@ -17,7 +17,7 @@ import { normalisePhone } from '@/utils/validation';
 import type { Booking, BookingStatus, CourtAvailability, PaymentStatus, Slot } from '@/types/api';
 
 const STATUSES: BookingStatus[] = ['PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED', 'NO_SHOW'];
-const PAY: PaymentStatus[] = ['UNPAID', 'PENDING', 'PAID', 'FAILED', 'REFUNDED'];
+const PAY: PaymentStatus[] = ['UNPAID', 'PENDING', 'PAID', 'FAILED', 'REFUND_DUE', 'REFUNDED'];
 type Detail = Booking & { history: { id: string; fromStatus: string | null; toStatus: string; note: string | null; createdAt: string }[] };
 
 /** Date + court slot picker shared by "new booking" and "reschedule". */

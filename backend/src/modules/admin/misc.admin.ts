@@ -22,7 +22,7 @@ ordersAdmin.get('/', async (req, res) => {
   const q = PaginationSchema.extend({
     q: z.string().trim().max(80).optional(),
     status: z.enum(FULFILMENT).optional(),
-    paymentStatus: z.enum(['UNPAID', 'PENDING', 'PAID', 'FAILED', 'REFUNDED']).optional(),
+    paymentStatus: z.enum(['UNPAID', 'PENDING', 'PAID', 'FAILED', 'REFUND_DUE', 'REFUNDED']).optional(),
   }).parse(req.query);
   const where: Prisma.OrderWhereInput = {
     ...(q.status ? { status: q.status } : {}),
@@ -52,7 +52,7 @@ ordersAdmin.get('/:id', async (req, res) => {
 
 ordersAdmin.patch('/:id/status', async (req, res) => {
   const body = z
-    .object({ status: z.enum(FULFILMENT).optional(), paymentStatus: z.enum(['UNPAID', 'PENDING', 'PAID', 'FAILED', 'REFUNDED']).optional() })
+    .object({ status: z.enum(FULFILMENT).optional(), paymentStatus: z.enum(['UNPAID', 'PENDING', 'PAID', 'FAILED', 'REFUND_DUE', 'REFUNDED']).optional() })
     .parse(req.body);
   const before = await prisma.order.findUnique({ where: { id: String(req.params.id) } });
   if (!before) throw notFound('Order');

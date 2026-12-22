@@ -91,6 +91,7 @@ const STATUS_TONE: Record<string, string> = {
   EXPIRED: 'bg-mist text-muted',
   ARCHIVED: 'bg-mist text-muted',
   REFUNDED: 'bg-mist text-muted',
+  REFUND_DUE: 'bg-danger/10 text-danger',
 };
 
 export function Badge({ children, tone, className }: { children: ReactNode; tone?: string; className?: string }) {

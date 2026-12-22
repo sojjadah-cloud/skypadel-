@@ -1,7 +1,6 @@
 import express, { Router } from 'express';
-import { prisma } from '../../common/prisma.js';
 import { providers } from './provider.js';
-import { setStatus } from '../bookings/bookings.service.js';
+import { applyPaymentEvent } from './payments.service.js';
 
 export const paymentsRouter = Router();
 
@@ -29,32 +28,10 @@ paymentsRouter.post('/webhooks/:provider', express.raw({ type: '*/*', limit: '25
     return;
   }
 
-  const payment = await prisma.payment.findUnique({ where: { providerRef: event.providerRef } });
-  if (!payment) {
+  const outcome = await applyPaymentEvent(event);
+  if (outcome === 'ignored') {
     res.status(202).json({ ok: true });
     return;
   }
-  if (payment.status === 'PAID' || event.status === 'PENDING') {
-    res.json({ ok: true }); // already processed, or nothing final yet — idempotent
-    return;
-  }
-
-  await prisma.$transaction(async (tx) => {
-    await tx.payment.update({ where: { id: payment.id }, data: { status: event.status, raw: event.raw as object } });
-    if (payment.bookingId) {
-      await tx.booking.update({ where: { id: payment.bookingId }, data: { paymentStatus: event.status } });
-      if (event.status === 'PAID') {
-        const b = await tx.booking.findUniqueOrThrow({ where: { id: payment.bookingId } });
-        if (b.status === 'PENDING') await setStatus(b.id, 'CONFIRMED', { note: 'Paid online', tx });
-        await tx.booking.update({ where: { id: b.id }, data: { holdExpiresAt: null } });
-      }
-    }
-    if (payment.orderId) {
-      await tx.order.update({
-        where: { id: payment.orderId },
-        data: { paymentStatus: event.status, ...(event.status === 'PAID' ? { status: 'CONFIRMED' } : {}) },
-      });
-    }
-  });
   res.json({ ok: true });
 });

@@ -51,6 +51,11 @@ export async function resolveDiscount(
 }
 
 /** Count a use atomically; fails if the promotion ran out in the meantime. */
+/** Give back one use of a promotion (booking/order cancelled or expired before payment). */
+export async function releasePromotion(tx: Tx, promotionId: string) {
+  await tx.$executeRaw`UPDATE "Promotion" SET "usedCount" = GREATEST("usedCount" - 1, 0) WHERE id = ${promotionId}`;
+}
+
 export async function consumePromotion(tx: Tx, promotionId: string) {
   const res = await tx.$executeRaw`
     UPDATE "Promotion" SET "usedCount" = "usedCount" + 1
