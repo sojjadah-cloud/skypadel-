@@ -21,7 +21,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useAuthActions, useMe } from '@/hooks/data';
-import { useLockBody } from '@/hooks/ui';
+import { useLang, useLockBody } from '@/hooks/ui';
+import { useEscape, useFocusTrap } from '@/components/ui/Overlay';
 import { Loader, EmptyState } from '@/components/ui/Feedback';
 import { LanguageSwitcher } from '@/components/layout/LanguageSwitcher';
 import { cn } from '@/utils/format';
@@ -54,7 +55,7 @@ const NAV: Item[] = [
 function Sidebar({ isAdmin, onNavigate }: { isAdmin: boolean; onNavigate?: () => void }) {
   const { t } = useTranslation();
   return (
-    <nav className="flex flex-col gap-0.5 p-3" aria-label="Admin">
+    <nav className="flex flex-col gap-0.5 p-3" aria-label={t('a11y.adminNav')}>
       {NAV.filter((n) => isAdmin || !n.adminOnly).map((n) => (
         <NavLink
           key={n.to}
@@ -79,6 +80,9 @@ export default function AdminApp() {
   const { logout } = useAuthActions();
   const loc = useLocation();
   const [open, setOpen] = useState(false);
+  const rtl = useLang() === 'ar';
+  useEscape(open, () => setOpen(false));
+  const drawerRef = useFocusTrap(open);
   useLockBody(open);
   useEffect(() => {
     document.title = `${t('admin.title')} — SKY PADEL`;
@@ -130,10 +134,21 @@ export default function AdminApp() {
         {open && (
           <motion.div className="fixed inset-0 z-50 lg:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <div className="absolute inset-0 bg-ink/60" onClick={() => setOpen(false)} />
-            <motion.aside initial={{ x: '-100%' }} animate={{ x: 0 }} exit={{ x: '-100%' }} transition={{ type: 'spring', damping: 30, stiffness: 300 }} className="absolute inset-y-0 start-0 w-72 overflow-y-auto bg-ink rtl:[--tw-translate-x:0]">
+            <motion.aside
+              ref={drawerRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label={t('nav.menu')}
+              // Slide in from the start edge: the left in English, the right in Arabic.
+              initial={{ x: rtl ? '100%' : '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: rtl ? '100%' : '-100%' }}
+              transition={{ type: 'spring', damping: 30, stiffness: 300 }}
+              className="absolute inset-y-0 start-0 w-72 overflow-y-auto bg-ink"
+            >
               <div className="flex items-center justify-between px-5 py-4">
                 <span className="font-bold text-white">SKY PADEL</span>
-                <button onClick={() => setOpen(false)} className="text-white/70" aria-label={t('nav.close')}>
+                <button onClick={() => setOpen(false)} className="focus-ring grid size-11 place-items-center rounded-md text-white/70 hover:bg-white/5 hover:text-white" aria-label={t('nav.close')}>
                   <X className="size-5" />
                 </button>
               </div>
@@ -145,7 +160,7 @@ export default function AdminApp() {
 
       <div className="min-w-0">
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-line bg-surface/95 px-4 backdrop-blur sm:px-6">
-          <button className="focus-ring grid size-9 place-items-center rounded-md hover:bg-mist lg:hidden" onClick={() => setOpen(true)} aria-label={t('nav.menu')}>
+          <button className="focus-ring grid size-11 place-items-center rounded-md hover:bg-mist lg:hidden" onClick={() => setOpen(true)} aria-label={t('nav.menu')}>
             <Menu className="size-5" />
           </button>
           <div className="text-sm text-muted">{t('admin.title')}</div>

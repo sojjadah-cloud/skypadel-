@@ -32,11 +32,15 @@ export default function SettingsAdmin({ isAdmin }: { isAdmin: boolean }) {
   const [b, setB] = useState<BookingSettings | null>(null);
   const [s, setS] = useState<StoreSettings | null>(null);
   const [cities, setCities] = useState('');
+  // Load the form once. Refetches after saving one card must not overwrite unsaved edits in another.
   useEffect(() => {
     if (!q.data) return;
-    setB(q.data.settings.booking);
-    setS(q.data.settings.store);
-    setCities(q.data.settings.store.deliveryCities.join(', '));
+    setB((cur) => cur ?? q.data.settings.booking);
+    setS((cur) => {
+      if (cur) return cur;
+      setCities(q.data.settings.store.deliveryCities.join(', '));
+      return q.data.settings.store;
+    });
   }, [q.data]);
   const saveB = useAdminMutation(() => api.put('/api/admin/settings/booking', b), KEY);
   const saveS = useAdminMutation(() => api.put('/api/admin/settings/store', { ...s, deliveryCities: cities.split(',').map((c) => c.trim()).filter(Boolean) }), KEY);

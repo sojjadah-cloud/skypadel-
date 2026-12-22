@@ -55,6 +55,7 @@ export function Table({ head, children, empty }: { head: ReactNode[]; children: 
 }
 
 export function Pagination({ page, pageSize, total, onPage }: { page: number; pageSize: number; total: number; onPage: (p: number) => void }) {
+  const { t } = useTranslation();
   const pages = Math.max(1, Math.ceil(total / pageSize));
   if (pages <= 1) return null;
   return (
@@ -62,10 +63,10 @@ export function Pagination({ page, pageSize, total, onPage }: { page: number; pa
       <span className="text-muted tabular-nums">
         {page} / {pages}
       </span>
-      <button className="focus-ring grid size-9 place-items-center rounded-md border border-line disabled:opacity-30" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label="Previous page">
+      <button className="focus-ring grid size-11 place-items-center rounded-md border border-line disabled:opacity-30" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label={t('a11y.prevPage')}>
         <ChevronLeft className="flip-rtl size-4" />
       </button>
-      <button className="focus-ring grid size-9 place-items-center rounded-md border border-line disabled:opacity-30" disabled={page >= pages} onClick={() => onPage(page + 1)} aria-label="Next page">
+      <button className="focus-ring grid size-11 place-items-center rounded-md border border-line disabled:opacity-30" disabled={page >= pages} onClick={() => onPage(page + 1)} aria-label={t('a11y.nextPage')}>
         <ChevronRight className="flip-rtl size-4" />
       </button>
     </div>

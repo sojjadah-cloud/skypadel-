@@ -7,8 +7,9 @@ import { useLang } from '@/hooks/ui';
 
 /** The official logo, used unmodified (it ships on its own white roundel). */
 export function Logo({ className, withWordmark = true, tone = 'dark' }: { className?: string; withWordmark?: boolean; tone?: 'dark' | 'light' }) {
+  const { t } = useTranslation();
   return (
-    <Link to="/" className={cn('focus-ring group inline-flex items-center gap-3 rounded-full', className)} aria-label="SKY PADEL — home">
+    <Link to="/" className={cn('focus-ring group inline-flex items-center gap-3 rounded-full', className)} aria-label={t('a11y.home')}>
       <img src="/brand/logo.png" alt="" width={156} height={165} className="size-11 shrink-0 rounded-full object-contain transition-transform duration-500 group-hover:rotate-[-8deg]" />
       {withWordmark && (
         <span className={cn('font-display text-[22px] font-extrabold italic uppercase leading-none tracking-wide whitespace-nowrap', tone === 'light' ? 'text-white' : 'text-navy')} style={{ fontFamily: "'Barlow Condensed', sans-serif", fontStyle: 'italic' }}>
@@ -38,7 +39,7 @@ export function Price({ baisa, compareAt, className, from }: { baisa: number; co
 
 export function QuantitySelector({ value, onChange, min = 1, max = 20, disabled, size = 'md' }: { value: number; onChange: (n: number) => void; min?: number; max?: number; disabled?: boolean; size?: 'sm' | 'md' }) {
   const { t } = useTranslation();
-  const btn = cn('grid place-items-center text-navy transition-colors hover:bg-mist disabled:opacity-30 focus-ring', size === 'sm' ? 'size-8' : 'size-11');
+  const btn = cn('grid place-items-center text-navy transition-colors hover:bg-mist disabled:opacity-30 focus-ring', size === 'sm' ? 'size-10' : 'size-11');
   return (
     <div className={cn('inline-flex items-center rounded-md border border-line bg-surface', disabled && 'opacity-50')} role="group" aria-label={t('store.quantity')}>
       <button type="button" className={btn} onClick={() => onChange(Math.max(min, value - 1))} disabled={disabled || value <= min} aria-label="−">

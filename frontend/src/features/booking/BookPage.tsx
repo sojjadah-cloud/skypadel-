@@ -27,14 +27,14 @@ function Stepper({ step }: { step: number }) {
   const { t } = useTranslation();
   const steps = [t('booking.stepDate'), t('booking.stepDetails'), t('booking.stepSummary')];
   return (
-    <ol className="flex items-center gap-2 sm:gap-4" aria-label="Progress">
+    <ol className="flex items-center gap-2 sm:gap-4" aria-label={t('booking.progress')}>
       {steps.map((s, i) => (
         <li key={s} className="flex items-center gap-2 sm:gap-4" aria-current={i === step ? 'step' : undefined}>
           <span className={cn('flex items-center gap-2 text-[13px] font-semibold transition-colors', i <= step ? 'text-navy' : 'text-muted/60')}>
             <span className={cn('grid size-7 place-items-center rounded-full text-[12px] transition-colors', i < step ? 'bg-teal text-white' : i === step ? 'bg-navy text-white' : 'bg-mist text-muted')}>
               {i < step ? <Check className="size-3.5" /> : i + 1}
             </span>
-            <span className="hidden sm:inline">{s}</span>
+            <span className={i === step ? 'inline' : 'hidden sm:inline'}>{s}</span>
           </span>
           {i < steps.length - 1 && <span className={cn('h-px w-6 sm:w-12', i < step ? 'bg-teal' : 'bg-line')} />}
         </li>
@@ -52,10 +52,14 @@ function HoldTimer({ expiresAt, onExpire }: { expiresAt: string; onExpire: () =>
   if (!c) return null;
   const urgent = c.ms < 60_000;
   return (
-    <div className={cn('flex items-center gap-3 rounded-md px-4 py-3 text-sm', urgent ? 'bg-danger/10 text-danger' : 'bg-sky-soft/50 text-ink')} role="timer" aria-live={urgent ? 'assertive' : 'off'}>
+    <div className={cn('flex items-center gap-3 rounded-md px-4 py-3 text-sm', urgent ? 'bg-danger/10 text-danger' : 'bg-sky-soft/50 text-ink')} role="timer" aria-live="off">
       <Timer className="size-4 shrink-0" aria-hidden />
       <span className="font-semibold">{t('booking.holdNotice')}</span>
       <span className="ms-auto tabular-nums">{t('booking.holdExpiresIn', { time: c.label })}</span>
+      {/* Announce once per minute during the last two minutes instead of every second. */}
+      <span className="sr-only" aria-live="polite">
+        {c.ms <= 120_000 ? t('booking.holdExpiresIn', { time: `${Math.ceil(c.ms / 60_000)}:00` }) : ''}
+      </span>
     </div>
   );
 }
@@ -89,6 +93,10 @@ export default function BookPage() {
 
   const [date, setDate] = useState<string | null>(null);
   const [selected, setSelected] = useState<Slot[]>([]);
+  const [slotError, setSlotError] = useState<string | null>(null);
+  useEffect(() => {
+    if (selected.length) setSlotError(null);
+  }, [selected.length]);
   const [hold, setHold] = useState<Hold | null>(null);
   const [step, setStep] = useState(0);
   const [details, setDetails] = useState<DetailsValues | null>(null);
@@ -148,7 +156,8 @@ export default function BookPage() {
       api.post<Quote>(`/api/bookings/holds/${h.booking.id}/quote`, { holdToken: h.holdToken }).then(setQuote).catch(() => undefined);
     },
     onError: (e) => {
-      toast(e instanceof ApiError ? t(`booking.errors.${e.code}`, { defaultValue: e.message }) : t('common.errorBody'), 'error');
+      // Shown inline above the grid (not only as a toast) until the visitor picks new times.
+      setSlotError(e instanceof ApiError ? t(`booking.errors.${e.code}`, { defaultValue: e.message }) : t('common.errorBody'));
       setSelected([]);
       void qc.invalidateQueries({ queryKey: ['availability', date] });
     },
@@ -179,7 +188,7 @@ export default function BookPage() {
     },
     onError: (e) => {
       toast(e instanceof ApiError ? t(`booking.errors.${e.code}`, { defaultValue: e.message }) : t('common.errorBody'), 'error');
-      if (e instanceof ApiError && e.code === 'HOLD_EXPIRED') onExpired();
+      if (e instanceof ApiError && ['HOLD_EXPIRED', 'NOT_FOUND', 'SLOT_TAKEN'].includes(e.code)) onExpired();
     },
   });
 
@@ -250,7 +259,7 @@ export default function BookPage() {
                   <p className="eyebrow mb-2 flex items-center gap-2 text-teal">
                     <Clock3 className="size-3.5" /> {t('booking.selectTime')}
                   </p>
-                  <p className="mb-5 text-sm text-muted">{t('booking.selectTimeHint', { max: cfg.maxSlotsPerBooking })}</p>
+                  <p className="mb-5 text-sm text-muted">{t('booking.selectTimeHint', { count: cfg.maxSlotsPerBooking })}</p>
                   {!date ? (
                     <div className="grid min-h-64 place-items-center rounded-lg border border-dashed border-line text-center text-muted">
                       <div className="flex flex-col items-center gap-3 p-8">
@@ -270,6 +279,7 @@ export default function BookPage() {
                     <EmptyState title={t('booking.noSlots')} body={t('booking.noSlotsBody')} />
                   ) : (
                     <div className="flex flex-col gap-8">
+                      {slotError && <Alert tone="danger">{slotError}</Alert>}
                       <SlotLegend />
                       {avail.data.courts.map((c) => (
                         <SlotGrid key={c.id} court={c} selected={selected} showPrice={showPrice} onToggle={(s) => setSelected((cur) => nextSelection(cur, s, cfg.maxSlotsPerBooking))} />
@@ -289,12 +299,15 @@ export default function BookPage() {
                       className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md"
                     >
                       <div className="container-x flex items-center justify-between gap-4 py-4">
-                        <SelectionSummary slots={selected} date={date} />
-                        <div className="flex items-center gap-4">
+                        <div className="flex min-w-0 flex-col">
+                          <SelectionSummary slots={selected} date={date} />
+                          {showPrice && <span className="text-sm font-bold tabular-nums sm:hidden">{formatOMR(selected.reduce((a, s) => a + s.priceBaisa, 0), lang)}</span>}
+                        </div>
+                        <div className="flex shrink-0 items-center gap-4">
                           {showPrice && (
                             <span className="hidden text-lg font-bold tabular-nums sm:block">{formatOMR(selected.reduce((a, s) => a + s.priceBaisa, 0), lang)}</span>
                           )}
-                          <Button size="lg" arrow loading={holdMut.isPending} onClick={() => holdMut.mutate()}>
+                          <Button size="lg" arrow loading={holdMut.isPending} onClick={() => holdMut.mutate()} className="max-sm:h-12 max-sm:px-5">
                             {t('booking.reserveCta')}
                           </Button>
                         </div>
@@ -381,7 +394,7 @@ export default function BookPage() {
                     .
                   </p>
                 </div>
-                <aside className="flex flex-col gap-4 lg:col-span-5">
+                <aside className="flex flex-col gap-4 max-lg:order-first lg:col-span-5">
                   <SummaryCard hold={hold} quote={quote} showPrice={showPrice} />
                   <form
                     className="flex gap-2"

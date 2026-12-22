@@ -30,9 +30,10 @@ export default function ContentAdmin() {
   const [general, setGeneral] = useState<GeneralSettings | null>(null);
   useEffect(() => {
     if (!q.data) return;
-    setSite(q.data.settings.site);
-    setContact(q.data.settings.contact);
-    setGeneral(q.data.settings.general);
+    // Load once: saving one section refetches settings, which must not discard edits elsewhere.
+    setSite((cur) => cur ?? q.data.settings.site);
+    setContact((cur) => cur ?? q.data.settings.contact);
+    setGeneral((cur) => cur ?? q.data.settings.general);
   }, [q.data]);
   const saveSite = useAdminMutation(() => api.put('/api/admin/settings/site', site), KEY);
   const saveContact = useAdminMutation(() => api.put('/api/admin/settings/contact', contact), KEY);

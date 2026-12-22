@@ -33,6 +33,12 @@
   --color-success: #138a5b;
   --color-warning: #b7791f;
   --color-danger: #c43d3d;
+  /* Text-safe shades (≥ 4.5:1 on white and on their tinted fills); the base tones stay for fills and dots. */
+  --color-success-ink: #0b6342;
+  --color-warning-ink: #7a4f0e;
+  --color-teal-ink: #0d5560;
+  --color-danger-ink: #a12f2f;
+  --color-muted-ink: #44596a;
 
   --font-display: 'Barlow Condensed', 'Alexandria Variable', system-ui, sans-serif;
   --font-sans: 'Manrope Variable', 'IBM Plex Sans Arabic', system-ui, sans-serif;
@@ -115,7 +121,8 @@ html[lang='ar'] .mask-line { padding-block: 0.14em; margin-block: -0.14em; }
   .display-xl { @apply font-display font-extrabold italic uppercase leading-[0.86] tracking-[-0.01em]; }
   .display-lg { @apply font-display font-bold italic uppercase leading-[0.92]; }
   .h-title { @apply font-display text-4xl font-bold italic uppercase leading-[0.95] sm:text-5xl lg:text-6xl; }
-  .focus-ring { @apply outline-none focus-visible:ring-2 focus-visible:ring-sky focus-visible:ring-offset-2 focus-visible:ring-offset-paper; }
+  .focus-ring { @apply outline-none focus-visible:ring-2 focus-visible:ring-teal focus-visible:ring-offset-2 focus-visible:ring-offset-paper; }
+  :is(.bg-ink, .bg-navy, .bg-ink-2) .focus-ring { @apply focus-visible:ring-sky focus-visible:ring-offset-ink; }
   .link-underline {
     background-image: linear-gradient(currentColor, currentColor);
     background-size: 0% 1px;
@@ -136,7 +143,7 @@ html[lang='ar'] .mask-line { padding-block: 0.14em; margin-block: -0.14em; }
   .skeleton { @apply animate-pulse rounded-md bg-mist/70; }
   .admin-card { @apply rounded-lg border border-line bg-surface; }
   .input-base {
-    @apply h-12 w-full rounded-md border border-line bg-surface px-4 text-[15px] text-text placeholder:text-muted/70 transition-colors focus:border-navy focus:outline-none focus:ring-2 focus:ring-sky/40 disabled:opacity-60;
+    @apply h-12 w-full rounded-md border border-line bg-surface px-4 text-[15px] text-text placeholder:text-muted transition-colors focus:border-navy focus:outline-none focus:ring-2 focus:ring-sky/40 disabled:opacity-60;
   }
 }
 

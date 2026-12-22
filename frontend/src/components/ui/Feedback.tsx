@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { AlertTriangle, Inbox, RotateCw } from 'lucide-react';
 import { motion } from 'motion/react';
 import { cn } from '@/utils/format';
-import { Button } from './Button';
+import { Button, ButtonLink } from './Button';
 import { ApiError } from '@/services/api';
 
 /** Brand loader: a ball bouncing over a net line. */
@@ -39,7 +39,7 @@ export function EmptyState({ title, body, action, icon, className }: { title: st
   );
 }
 
-export function ErrorState({ error, onRetry, className }: { error?: unknown; onRetry?: () => void; className?: string }) {
+export function ErrorState({ error, onRetry, className, homeLink }: { error?: unknown; onRetry?: () => void; className?: string; homeLink?: boolean }) {
   const { t } = useTranslation();
   const msg = error instanceof ApiError && error.status < 500 ? error.message : t('common.errorBody');
   return (
@@ -49,11 +49,19 @@ export function ErrorState({ error, onRetry, className }: { error?: unknown; onR
       </div>
       <h3 className="text-lg font-bold">{t('common.errorTitle')}</h3>
       <p className="max-w-sm text-sm text-muted">{msg}</p>
-      {onRetry && (
-        <Button variant="outline" size="sm" onClick={onRetry} icon={<RotateCw className="size-4" />}>
-          {t('common.retry')}
-        </Button>
-      )}
+      <div className="flex flex-wrap justify-center gap-2">
+        {onRetry && (
+          <Button variant="outline" size="sm" onClick={onRetry} icon={<RotateCw className="size-4" />}>
+            {t('common.retry')}
+          </Button>
+        )}
+        {/* Page-level errors always offer a way out instead of a dead end. */}
+        {homeLink && (
+          <ButtonLink to="/" variant={onRetry ? 'ghost' : 'outline'} size="sm">
+            {t('common.goHome')}
+          </ButtonLink>
+        )}
+      </div>
     </div>
   );
 }
@@ -73,30 +81,37 @@ export function Alert({ tone = 'info', children, className, icon }: { tone?: 'in
   );
 }
 
+const GOOD = 'bg-success/12 text-success-ink';
+const WAIT = 'bg-warning/15 text-warning-ink';
+const INFO = 'bg-sky/20 text-teal-ink';
+const BAD = 'bg-danger/10 text-danger-ink';
+const IDLE = 'bg-mist text-muted-ink';
 const STATUS_TONE: Record<string, string> = {
-  CONFIRMED: 'bg-success/12 text-success',
+  CONFIRMED: GOOD, PAID: GOOD, ACTIVE: GOOD,
   COMPLETED: 'bg-navy/10 text-navy',
-  PAID: 'bg-success/12 text-success',
-  ACTIVE: 'bg-success/12 text-success',
-  PENDING: 'bg-warning/15 text-[#8a5a12]',
-  HELD: 'bg-sky/20 text-teal',
-  PROCESSING: 'bg-sky/20 text-teal',
-  READY_FOR_PICKUP: 'bg-sky/20 text-teal',
-  OUT_FOR_DELIVERY: 'bg-sky/20 text-teal',
-  UNPAID: 'bg-mist text-muted',
-  DRAFT: 'bg-mist text-muted',
-  CANCELLED: 'bg-danger/10 text-danger',
-  FAILED: 'bg-danger/10 text-danger',
-  NO_SHOW: 'bg-danger/10 text-danger',
-  EXPIRED: 'bg-mist text-muted',
-  ARCHIVED: 'bg-mist text-muted',
-  REFUNDED: 'bg-mist text-muted',
-  REFUND_DUE: 'bg-danger/10 text-danger',
+  PENDING: WAIT,
+  HELD: INFO, PROCESSING: INFO, READY_FOR_PICKUP: INFO, OUT_FOR_DELIVERY: INFO,
+  UNPAID: IDLE, DRAFT: IDLE, EXPIRED: IDLE, ARCHIVED: IDLE, REFUNDED: IDLE,
+  CANCELLED: BAD, FAILED: BAD, NO_SHOW: BAD, REFUND_DUE: BAD,
+};
+/** On dark surfaces tinted fills are unreadable: use a white pill with a coloured status dot. */
+const DOT: Record<string, string> = {
+  CONFIRMED: 'bg-success', PAID: 'bg-success', ACTIVE: 'bg-success', COMPLETED: 'bg-navy',
+  PENDING: 'bg-warning', HELD: 'bg-sky', PROCESSING: 'bg-sky', READY_FOR_PICKUP: 'bg-sky', OUT_FOR_DELIVERY: 'bg-sky',
+  CANCELLED: 'bg-danger', FAILED: 'bg-danger', NO_SHOW: 'bg-danger', REFUND_DUE: 'bg-danger',
 };
 
-export function Badge({ children, tone, className }: { children: ReactNode; tone?: string; className?: string }) {
+export function Badge({ children, tone, className, onDark }: { children: ReactNode; tone?: string; className?: string; onDark?: boolean }) {
+  if (onDark) {
+    return (
+      <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-white px-2.5 py-0.5 text-[12px] font-semibold text-ink', className)}>
+        <span aria-hidden className={cn('size-1.5 rounded-full', (tone && DOT[tone]) ?? 'bg-muted')} />
+        {children}
+      </span>
+    );
+  }
   return (
-    <span className={cn('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-semibold', tone ? STATUS_TONE[tone] ?? 'bg-mist text-muted' : 'bg-mist text-navy', className)}>
+    <span className={cn('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-semibold', tone ? STATUS_TONE[tone] ?? IDLE : 'bg-mist text-navy', className)}>
       {children}
     </span>
   );

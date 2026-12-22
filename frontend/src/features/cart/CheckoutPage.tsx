@@ -146,6 +146,7 @@ export default function CheckoutPage() {
     ...(s.onlinePayment ? [{ value: 'ONLINE' as Pay, label: t('checkout.online') }] : []),
   ].filter((o) => !o.disabled);
   const qd = quote.data;
+  const quoteFailed = quote.isError && !(quote.error instanceof ApiError && quote.error.code === 'INVALID_PROMO');
 
   return (
     <div className="container-x pb-24 pt-10">
@@ -168,6 +169,7 @@ export default function CheckoutPage() {
               <legend className="mb-1 px-1 text-lg font-bold">{t('checkout.fulfilment')}</legend>
               <Segmented
                 name="fulfil"
+                label={t('checkout.fulfilment')}
                 value={fulfil}
                 onChange={setFulfil}
                 className="sm:grid-cols-2"
@@ -202,7 +204,7 @@ export default function CheckoutPage() {
 
             <fieldset className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-6">
               <legend className="mb-1 px-1 text-lg font-bold">{t('checkout.payment')}</legend>
-              {payOptions.length ? <Segmented name="pay" value={pay} onChange={setPay} className="sm:grid-cols-2" options={payOptions} /> : <Alert tone="warning">{t('checkout.storeClosed')}</Alert>}
+              {payOptions.length ? <Segmented name="pay" label={t('checkout.payment')} value={pay} onChange={setPay} className="sm:grid-cols-2" options={payOptions} /> : <Alert tone="warning">{t('checkout.storeClosed')}</Alert>}
             </fieldset>
           </div>
 
@@ -245,10 +247,17 @@ export default function CheckoutPage() {
                 )}
                 <div className="mt-2 flex items-baseline justify-between">
                   <dt className="font-semibold">{t('cart.total')}</dt>
-                  <dd className="font-display text-3xl font-bold italic tabular-nums text-navy">{formatOMR(qd?.totalBaisa ?? cart.subtotalBaisa, lang)}</dd>
+                  {/* Never show the bare subtotal as the total: it would hide the delivery fee. */}
+                  <dd className="font-display text-3xl font-bold italic tabular-nums text-navy" aria-busy={!qd}>{qd ? formatOMR(qd.totalBaisa, lang) : '…'}</dd>
                 </div>
               </dl>
-              <Button type="submit" size="lg" arrow loading={place.isPending} disabled={problems || !payOptions.length}>
+              {quoteFailed && (
+                <Alert tone="danger">
+                  <span>{t('checkout.quoteFailed')}</span>{' '}
+                  <button type="button" className="font-semibold underline" onClick={() => quote.refetch()}>{t('common.retry')}</button>
+                </Alert>
+              )}
+              <Button type="submit" size="lg" arrow loading={place.isPending} disabled={problems || !payOptions.length || !qd}>
                 {pay === 'ONLINE' ? t('booking.payCta') : t('checkout.placeOrder')}
               </Button>
             </div>

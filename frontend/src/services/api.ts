@@ -25,8 +25,13 @@ function csrfToken(): string {
 let csrfReady: Promise<void> | null = null;
 async function ensureCsrf() {
   if (csrfToken()) return;
-  csrfReady ??= fetch(`${BASE}/api/auth/me`, { credentials: 'include' }).then(() => undefined);
-  await csrfReady;
+  csrfReady ??= fetch(`${BASE}/api/auth/me`, { credentials: 'include' })
+    .then(() => undefined)
+    .finally(() => {
+      // A failed or cookie-less bootstrap must not be cached: the next write retries it.
+      if (!csrfToken()) csrfReady = null;
+    });
+  await csrfReady.catch(() => undefined);
 }
 
 type Query = Record<string, string | number | boolean | undefined | null>;

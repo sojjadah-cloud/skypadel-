@@ -91,10 +91,10 @@ export function VariantPicker({ product, sel }: { product: Product; sel: ReturnT
 export function StockLine({ variant }: { variant?: ProductVariant }) {
   const { t } = useTranslation();
   if (!variant) return null;
-  if (!variant.inStock) return <span className="text-sm font-semibold text-danger">{t('store.outOfStock')}</span>;
-  if (variant.lowStock) return <span className="text-sm font-semibold text-warning">{t('store.lowStock', { count: variant.stock })}</span>;
+  if (!variant.inStock) return <span className="text-sm font-semibold text-danger-ink">{t('store.outOfStock')}</span>;
+  if (variant.lowStock) return <span className="text-sm font-semibold text-warning-ink">{t('store.lowStock', { count: variant.stock })}</span>;
   return (
-    <span className="inline-flex items-center gap-2 text-sm font-semibold text-success">
+    <span className="inline-flex items-center gap-2 text-sm font-semibold text-success-ink">
       <span className="size-2 rounded-full bg-success" />
       {t('store.inStock')}
     </span>
@@ -118,7 +118,7 @@ export function AddToCart({ product, sel, onAdded, size = 'lg' }: { product: Pro
           className="flex-1"
           disabled={!v || !v.inStock}
           loading={add.isPending}
-          icon={<Plus className="size-4" />}
+          icon={<Plus className="size-5 sm:size-4" />}
           onClick={() =>
             v &&
             add.mutate(
@@ -202,16 +202,17 @@ export function ProductCard({ product, index = 0, tone = 'light' }: { product: P
           {!product.inStock && <Badge className="bg-ink text-white">{t('store.outOfStock')}</Badge>}
         </div>
         {/* Hover actions (always visible on touch screens) */}
-        <div className="absolute inset-x-3 bottom-3 flex gap-2 transition-all duration-500 ease-[var(--ease-out-expo)] [@media(hover:hover)]:translate-y-3 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:translate-y-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:translate-y-0 [@media(hover:hover)]:group-focus-within:opacity-100">
-          <Button size="sm" variant="light" className="flex-1" icon={<Eye className="size-4" />} onClick={() => setQuick(true)}>
+        {/* Phones: one round 44px add button (tap the card for details). Larger screens: both actions. */}
+        <div className="absolute bottom-3 end-3 flex gap-2 transition-all sm:inset-x-3 duration-500 ease-[var(--ease-out-expo)] [@media(hover:hover)]:translate-y-3 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:translate-y-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:translate-y-0 [@media(hover:hover)]:group-focus-within:opacity-100">
+          <Button size="sm" variant="light" className="flex-1 max-sm:hidden" icon={<Eye className="size-4" />} onClick={() => setQuick(true)}>
             {t('store.quickView')}
           </Button>
           <Button
             size="sm"
-            className="flex-1"
+            className="flex-1 max-sm:size-11 max-sm:flex-none max-sm:rounded-full max-sm:px-0 max-sm:shadow-lg max-sm:[&>span]:sr-only"
             disabled={!product.inStock}
             loading={add.isPending}
-            icon={<Plus className="size-4" />}
+            icon={<Plus className="size-5 sm:size-4" />}
             onClick={() => {
               if (!single) return setQuick(true);
               add.mutate(

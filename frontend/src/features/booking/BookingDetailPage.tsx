@@ -72,7 +72,7 @@ export default function BookingDetailPage() {
   });
 
   if (q.isLoading) return <Loader className="min-h-[70vh]" />;
-  if (q.isError || !q.data) return <ErrorState error={q.error} className="min-h-[60vh]" />;
+  if (q.isError || !q.data) return <ErrorState error={q.error} onRetry={() => q.refetch()} homeLink className="min-h-[60vh]" />;
   const b = q.data.booking;
   const confirmed = b.status === 'CONFIRMED' || b.status === 'COMPLETED';
   const cancelled = b.status === 'CANCELLED' || b.status === 'EXPIRED';
@@ -97,7 +97,7 @@ export default function BookingDetailPage() {
             </div>
             <div>
               <p className="eyebrow mb-1.5 text-white/50">{t('booking.status')}</p>
-              <Badge tone={b.status}>{t(`booking.statuses.${b.status}`)}</Badge>
+              <Badge tone={b.status} onDark>{t(`booking.statuses.${b.status}`)}</Badge>
             </div>
           </div>
         </div>

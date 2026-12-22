@@ -119,7 +119,7 @@ export default function StorePage() {
                 type="button"
                 onClick={() => set('view', v)}
                 aria-pressed={view === v}
-                className={cn('focus-ring h-9 rounded-full border px-4 text-[13px] font-semibold transition-colors', view === v ? 'border-navy bg-navy text-white' : 'border-line bg-surface hover:border-navy')}
+                className={cn('focus-ring h-11 rounded-full border px-4 sm:h-9 text-[13px] font-semibold transition-colors', view === v ? 'border-navy bg-navy text-white' : 'border-line bg-surface hover:border-navy')}
               >
                 {label}
               </button>
@@ -128,7 +128,7 @@ export default function StorePage() {
               type="button"
               onClick={() => set('inStock', inStock ? null : 'true')}
               aria-pressed={inStock}
-              className={cn('focus-ring inline-flex h-9 items-center gap-1.5 rounded-full border px-4 text-[13px] font-semibold transition-colors', inStock ? 'border-teal bg-teal text-white' : 'border-line bg-surface hover:border-teal')}
+              className={cn('focus-ring inline-flex h-11 items-center gap-1.5 rounded-full sm:h-9 border px-4 text-[13px] font-semibold transition-colors', inStock ? 'border-teal bg-teal text-white' : 'border-line bg-surface hover:border-teal')}
             >
               <SlidersHorizontal className="size-3.5" /> {t('store.inStockOnly')}
             </button>
@@ -188,7 +188,7 @@ export default function StorePage() {
         )}
 
         {pages > 1 && (
-          <nav className="mt-16 flex justify-center gap-2" aria-label="Pagination">
+          <nav className="mt-16 flex justify-center gap-2" aria-label={t('a11y.pagination')}>
             {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
               <button
                 key={n}

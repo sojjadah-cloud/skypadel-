@@ -9,7 +9,7 @@ import { useSettings } from '@/hooks/data';
 import { Button } from '@/components/ui/Button';
 import { Checkbox, Input, Select, Textarea } from '@/components/ui/Form';
 import { Badge, EmptyState, ErrorState, Loader } from '@/components/ui/Feedback';
-import { Drawer } from '@/components/ui/Overlay';
+import { Drawer, Modal } from '@/components/ui/Overlay';
 import { SlotGrid, nextSelection } from '@/features/booking/SlotGrid';
 import { OmrInput, PageHeader, Pagination, Table, useAdminMutation } from './shared';
 import { formatDate, formatDateTime, formatOMR, formatTime, todayInClub } from '@/utils/format';
@@ -130,7 +130,30 @@ function BookingDetail({ id, onClose }: { id: string; onClose: () => void }) {
     setResched(false);
   });
   const b = q.data?.booking;
+  // Cancelling or marking a no-show frees the court and affects the customer: confirm first.
+  const [confirming, setConfirming] = useState<BookingStatus | null>(null);
+  const changeStatus = (s: BookingStatus) => (s === 'CANCELLED' || s === 'NO_SHOW' ? setConfirming(s) : patch.mutate({ status: s, statusNote: note || undefined }));
   return (
+    <>
+    <Modal open={!!confirming} onClose={() => setConfirming(null)} title={confirming ? t('admin.bookings.confirmTitle', { status: t(`booking.statuses.${confirming}`) }) : ''}>
+      <div className="flex flex-col gap-4 text-sm">
+        <p className="text-muted">{confirming === 'CANCELLED' ? t('admin.bookings.confirmCancelBody') : t('admin.bookings.confirmNoShowBody')}</p>
+        <Input label={t('admin.courts.reason')} value={note} onChange={(e) => setNote(e.target.value)} autoFocus />
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => setConfirming(null)}>{t('common.cancel')}</Button>
+          <Button
+            variant="danger"
+            loading={patch.isPending}
+            onClick={() => {
+              patch.mutate({ status: confirming, statusNote: note || undefined });
+              setConfirming(null);
+            }}
+          >
+            {t(`booking.statuses.${confirming ?? 'CANCELLED'}`)}
+          </Button>
+        </div>
+      </div>
+    </Modal>
     <Drawer padded open onClose={onClose} title={b ? <span className="ltr-nums">{b.reference}</span> : t('admin.bookings.detail')} className="sm:max-w-xl">
       {q.isLoading || !b ? (
         <Loader />
@@ -158,7 +181,7 @@ function BookingDetail({ id, onClose }: { id: string; onClose: () => void }) {
             <Input placeholder={t('admin.courts.reason')} aria-label={t('admin.courts.reason')} value={note} onChange={(e) => setNote(e.target.value)} />
             <div className="flex flex-wrap gap-2">
               {STATUSES.filter((s) => s !== b.status).map((s) => (
-                <Button key={s} size="sm" variant={s === 'CANCELLED' ? 'danger' : 'outline'} disabled={patch.isPending} onClick={() => patch.mutate({ status: s, statusNote: note || undefined })}>
+                <Button key={s} size="sm" variant={s === 'CANCELLED' ? 'danger' : 'outline'} disabled={patch.isPending} onClick={() => changeStatus(s)}>
                   {t(`booking.statuses.${s}`)}
                 </Button>
               ))}
@@ -208,6 +231,7 @@ function BookingDetail({ id, onClose }: { id: string; onClose: () => void }) {
         </div>
       )}
     </Drawer>
+    </>
   );
 }
 

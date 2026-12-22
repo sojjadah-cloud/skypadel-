@@ -123,11 +123,11 @@ export default function ProductPage() {
   });
 
   if (q.isLoading) return <Loader className="min-h-[70vh]" />;
-  if (q.isError || !p) return <ErrorState error={q.error} className="min-h-[60vh]" />;
+  if (q.isError || !p) return <ErrorState error={q.error} onRetry={() => q.refetch()} homeLink className="min-h-[60vh]" />;
 
   return (
     <div className="pb-24">
-      <nav aria-label="Breadcrumb" className="container-x flex items-center gap-1.5 py-5 text-[13px] text-muted">
+      <nav aria-label={t('a11y.breadcrumb')} className="container-x flex items-center gap-1.5 py-5 text-[13px] text-muted">
         <Link to="/store" className="hover:text-navy">{t('nav.store')}</Link>
         <ChevronRight className="flip-rtl size-3.5" />
         <Link to={`/store/category/${p.category.slug}`} className="hover:text-navy">{pick(p.category as unknown as Record<string, unknown>, 'name', lang)}</Link>

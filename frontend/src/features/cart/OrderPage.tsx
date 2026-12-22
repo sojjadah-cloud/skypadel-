@@ -23,7 +23,7 @@ export default function OrderPage() {
   const q = useQuery({ queryKey: ['order', orderNumber], queryFn: () => api.get<{ order: Order }>(`/api/orders/${orderNumber}`, { t: token }) });
 
   if (q.isLoading) return <Loader className="min-h-[70vh]" />;
-  if (q.isError || !q.data) return <ErrorState error={q.error} className="min-h-[60vh]" />;
+  if (q.isError || !q.data) return <ErrorState error={q.error} onRetry={() => q.refetch()} homeLink className="min-h-[60vh]" />;
   const o = q.data.order;
   const steps: FulfillmentStatus[] = [...FLOW, o.fulfillmentMethod === 'PICKUP' ? 'READY_FOR_PICKUP' : 'OUT_FOR_DELIVERY', 'COMPLETED'];
   const at = steps.indexOf(o.status);

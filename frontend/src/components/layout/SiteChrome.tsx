@@ -6,6 +6,7 @@ import { Instagram, Menu, Phone, ShoppingBag, User as UserIcon, X } from 'lucide
 import { Logo } from '@/components/ui/Brand';
 import { ButtonLink } from '@/components/ui/Button';
 import { RouteTransition, ScrollProgress } from '@/components/ui/Motion';
+import { useEscape, useFocusTrap } from '@/components/ui/Overlay';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { CartDrawer } from '@/features/cart/CartDrawer';
 import { useCart, useMe, useSettings } from '@/hooks/data';
@@ -32,6 +33,8 @@ function Header({ onCart, overDark }: { onCart: () => void; overDark: boolean })
   const loc = useLocation();
   useEffect(() => setOpen(false), [loc.pathname]);
   useLockBody(open);
+  useEscape(open, () => setOpen(false));
+  const menuRef = useFocusTrap(open);
   const light = overDark && !scrolled && !open;
   const count = cart?.count ?? 0;
 
@@ -44,7 +47,7 @@ function Header({ onCart, overDark }: { onCart: () => void; overDark: boolean })
     >
       <div className="container-x flex h-[var(--header-h)] items-center justify-between gap-6">
         <Logo tone={light ? 'light' : 'dark'} />
-        <nav aria-label="Primary" className="hidden items-center gap-8 lg:flex">
+        <nav aria-label={t('a11y.primaryNav')} className="hidden items-center gap-8 lg:flex">
           {NAV.map((n) => (
             <NavLink key={n.to} to={n.to} className={({ isActive }) => cn('link-underline focus-ring rounded-sm py-1 text-[15px] font-semibold', isActive && 'bg-[length:100%_1px]')}>
               {t(n.key)}
@@ -55,7 +58,7 @@ function Header({ onCart, overDark }: { onCart: () => void; overDark: boolean })
           <LanguageSwitcher tone={light ? 'light' : 'dark'} className="max-sm:hidden" />
           <Link
             to={me ? (me.role === 'CUSTOMER' ? '/account' : '/admin') : '/login'}
-            className={cn('focus-ring grid size-10 place-items-center rounded-md transition-colors', light ? 'hover:bg-white/10' : 'hover:bg-mist')}
+            className={cn('focus-ring grid size-11 place-items-center rounded-md transition-colors max-sm:hidden', light ? 'hover:bg-white/10' : 'hover:bg-mist')}
             aria-label={me ? t('nav.account') : t('nav.signIn')}
           >
             <UserIcon className="size-5" />
@@ -63,7 +66,7 @@ function Header({ onCart, overDark }: { onCart: () => void; overDark: boolean })
           <button
             type="button"
             onClick={onCart}
-            className={cn('focus-ring relative grid size-10 place-items-center rounded-md transition-colors', light ? 'hover:bg-white/10' : 'hover:bg-mist')}
+            className={cn('focus-ring relative grid size-11 place-items-center rounded-md transition-colors', light ? 'hover:bg-white/10' : 'hover:bg-mist')}
             aria-label={`${t('nav.cart')} (${count})`}
           >
             <ShoppingBag className="size-5" />
@@ -80,12 +83,12 @@ function Header({ onCart, overDark }: { onCart: () => void; overDark: boolean })
               )}
             </AnimatePresence>
           </button>
-          <ButtonLink to="/book" size="sm" variant={light ? 'accent' : 'primary'} className="ms-1 max-sm:hidden">
+          <ButtonLink to="/book" size="sm" variant={light ? 'accent' : 'primary'} className="ms-1 max-sm:h-10 max-sm:px-3">
             {t('nav.book')}
           </ButtonLink>
           <button
             type="button"
-            className={cn('focus-ring grid size-10 place-items-center rounded-md lg:hidden', light ? 'hover:bg-white/10' : 'hover:bg-mist')}
+            className={cn('focus-ring grid size-11 place-items-center rounded-md lg:hidden', light ? 'hover:bg-white/10' : 'hover:bg-mist')}
             onClick={() => setOpen((o) => !o)}
             aria-expanded={open}
             aria-controls="mobile-menu"
@@ -100,13 +103,17 @@ function Header({ onCart, overDark }: { onCart: () => void; overDark: boolean })
         {open && (
           <motion.div
             id="mobile-menu"
+            ref={menuRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t('nav.menu')}
             className="fixed inset-x-0 bottom-0 top-[var(--header-h)] z-40 flex flex-col bg-ink px-5 pb-8 pt-6 text-white lg:hidden"
             initial={{ clipPath: 'inset(0 0 100% 0)' }}
             animate={{ clipPath: 'inset(0 0 0% 0)' }}
             exit={{ clipPath: 'inset(0 0 100% 0)' }}
             transition={{ duration: 0.55, ease: [0.76, 0, 0.24, 1] }}
           >
-            <nav aria-label="Mobile" className="flex flex-col">
+            <nav aria-label={t('nav.menu')} className="flex flex-col">
               {[{ to: '/', key: 'nav.home' }, ...NAV].map((n, i) => (
                 <motion.div key={n.to} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 + i * 0.06 }}>
                   <NavLink to={n.to} end className={({ isActive }) => cn('block border-b border-white/10 py-4 font-display text-4xl font-bold italic uppercase', isActive ? 'text-sky' : 'text-white')}>
@@ -115,6 +122,10 @@ function Header({ onCart, overDark }: { onCart: () => void; overDark: boolean })
                 </motion.div>
               ))}
             </nav>
+            <Link to={me ? (me.role === 'CUSTOMER' ? '/account' : '/admin') : '/login'} className="mt-6 inline-flex min-h-11 items-center gap-2 text-white/80 hover:text-white">
+              <UserIcon className="size-5" aria-hidden />
+              {me ? t('nav.account') : t('nav.signIn')}
+            </Link>
             <div className="mt-auto flex items-center justify-between gap-3">
               <LanguageSwitcher tone="light" />
               <ButtonLink to="/book" variant="accent" arrow>
@@ -200,7 +211,7 @@ function Footer() {
         <div aria-hidden className="select-none font-display text-[22vw] font-extrabold italic uppercase leading-[0.78] tracking-tight text-white/[0.04] md:text-[17vw]" style={{ fontFamily: "'Barlow Condensed', sans-serif" }}>
           Sky Padel
         </div>
-        <div className="flex flex-col justify-between gap-3 border-t border-white/10 py-6 text-[12px] text-white/45 sm:flex-row">
+        <div className="flex flex-col justify-between gap-3 border-t border-white/10 py-6 text-[12px] text-white/60 sm:flex-row">
           <span>© {year} SKY PADEL. {t('footer.rights')}</span>
           <span>{t('footer.tagline')}</span>
         </div>

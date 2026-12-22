@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useLockBody } from '@/hooks/ui';
 import { cn } from '@/utils/format';
 
-function useEscape(open: boolean, onClose: () => void) {
+export function useEscape(open: boolean, onClose: () => void) {
   useEffect(() => {
     if (!open) return;
     const on = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -16,7 +16,7 @@ function useEscape(open: boolean, onClose: () => void) {
 }
 
 /** Keep keyboard focus inside the dialog and restore it on close. */
-function useFocusTrap(open: boolean) {
+export function useFocusTrap(open: boolean) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;

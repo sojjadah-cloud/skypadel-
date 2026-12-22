@@ -50,10 +50,10 @@ export function BookingCalendar({ value, onChange, maxAdvanceDays }: { value: st
           {month.setLocale(loc).toFormat('LLLL yyyy')}
         </h3>
         <div className="flex gap-1.5">
-          <button type="button" onClick={() => go(-1)} disabled={!canPrev} className="focus-ring grid size-10 place-items-center rounded-md border border-line hover:bg-mist disabled:opacity-30" aria-label="Previous month">
+          <button type="button" onClick={() => go(-1)} disabled={!canPrev} className="focus-ring grid size-10 place-items-center rounded-md border border-line hover:bg-mist disabled:opacity-30" aria-label={t('a11y.prevMonth')}>
             <ChevronLeft className="flip-rtl size-5" />
           </button>
-          <button type="button" onClick={() => go(1)} disabled={!canNext} className="focus-ring grid size-10 place-items-center rounded-md border border-line hover:bg-mist disabled:opacity-30" aria-label="Next month">
+          <button type="button" onClick={() => go(1)} disabled={!canNext} className="focus-ring grid size-10 place-items-center rounded-md border border-line hover:bg-mist disabled:opacity-30" aria-label={t('a11y.nextMonth')}>
             <ChevronRight className="flip-rtl size-5" />
           </button>
         </div>

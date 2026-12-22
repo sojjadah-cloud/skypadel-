@@ -50,7 +50,7 @@ export function CartLine({ item, compact }: { item: CartItem; compact?: boolean 
             <button
               type="button"
               onClick={() => remove.mutate(item.id, { onError: onErr })}
-              className="focus-ring inline-flex items-center gap-1.5 rounded-sm text-[13px] text-muted hover:text-danger"
+              className="focus-ring -mx-2 inline-flex min-h-11 items-center gap-1.5 rounded-sm px-2 text-[13px] text-muted hover:text-danger"
             >
               <Trash2 className="size-3.5" aria-hidden />
               {t('cart.remove')}

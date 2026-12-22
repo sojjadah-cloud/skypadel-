@@ -84,16 +84,16 @@ export const Checkbox = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInp
 });
 
 /** Segmented choice (radio group) used for fulfilment / payment / players. */
-export function Segmented<T extends string | number>({ value, onChange, options, name, className }: { value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode; description?: ReactNode; disabled?: boolean }[]; name: string; className?: string }) {
+export function Segmented<T extends string | number>({ value, onChange, options, name, className, label }: { value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode; description?: ReactNode; disabled?: boolean }[]; name: string; className?: string; label?: string }) {
   return (
-    <div role="radiogroup" className={cn('grid gap-2', className)}>
+    <div role="radiogroup" aria-label={label} className={cn('grid gap-2', className)}>
       {options.map((o) => {
         const active = o.value === value;
         return (
           <label
             key={String(o.value)}
             className={cn(
-              'relative flex cursor-pointer flex-col gap-0.5 rounded-md border px-4 py-3 transition-colors',
+              'relative flex cursor-pointer flex-col gap-0.5 rounded-md border px-4 py-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-teal has-[:focus-visible]:ring-offset-2',
               active ? 'border-navy bg-navy/[0.04] ring-1 ring-navy' : 'border-line bg-surface hover:border-muted/50',
               o.disabled && 'pointer-events-none opacity-40',
             )}
